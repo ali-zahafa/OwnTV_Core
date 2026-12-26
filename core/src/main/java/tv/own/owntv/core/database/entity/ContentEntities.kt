@@ -116,6 +116,8 @@ data class ChannelEntity(
     /** The provider's own name when the playlist's "Clean channel names" changed [name] (v51), so
      *  guide matching keeps seeing what the provider wrote. Null when [name] is that name. */
     val providerName: String? = null,
+    /** Provider-supplied adult flag persisted at import (v60): Xtream `is_adult`, Stalker `censored`/`is_adult`, M3U `#EXTINF` adult markers. */
+    @ColumnInfo(defaultValue = "0") val isAdult: Boolean = false,
 ) {
     /** [name] folded for A–Z and search — see [nameKeyOf] (v56). Recomputed by every `copy(name = …)`. */
     @ColumnInfo(defaultValue = "''")
@@ -218,6 +220,8 @@ data class MovieEntity(
     val providerLanguage: String? = null,
     @ColumnInfo(defaultValue = "0") val qualityRank: Int = 0,
     val advertisedCapabilities: String? = null,
+    /** Provider-supplied adult flag persisted at import (v60). */
+    @ColumnInfo(defaultValue = "0") val isAdult: Boolean = false,
 ) {
     /** [name] folded for A–Z and search — see [nameKeyOf] (v56). Recomputed by every `copy(name = …)`. */
     @ColumnInfo(defaultValue = "''")
@@ -278,11 +282,22 @@ data class SeriesEntity(
     val providerLanguage: String? = null,
     @ColumnInfo(defaultValue = "0") val qualityRank: Int = 0,
     val advertisedCapabilities: String? = null,
+    /** Provider-supplied adult flag persisted at import (v60). */
+    @ColumnInfo(defaultValue = "0") val isAdult: Boolean = false,
 ) {
     /** [name] folded for A–Z and search — see [nameKeyOf] (v56). Recomputed by every `copy(name = …)`. */
     @ColumnInfo(defaultValue = "''")
     var nameKey: String = nameKeyOf(name)
 }
+
+/** Lightweight projection for one-shot adult-content purging and hidden-item counting. */
+data class AdultFilterRow(
+    val id: Long,
+    val sourceId: Long,
+    val categoryId: Long?,
+    val name: String,
+    val isAdult: Boolean,
+)
 
 @Entity(
     tableName = "seasons",
@@ -383,7 +398,8 @@ fun ChannelEntity.computeContentHash(): Int {
         else Objects.hash(withDrm, manifestType, directSource)
     }
     val withV49 = if (catchupCorrectionMin == 0) withV43 else Objects.hash(withV43, catchupCorrectionMin)
-    return if (providerName == null) withV49 else Objects.hash(withV49, providerName)
+    val withV51 = if (providerName == null) withV49 else Objects.hash(withV49, providerName)
+    return if (!isAdult) withV51 else Objects.hash(withV51, true)
 }
 
 /** [httpHeaders], [MovieEntity.drmConfig] and [MovieEntity.manifestType] are folded in only when the
@@ -394,13 +410,20 @@ fun MovieEntity.computeContentHash(): Int {
         sourceId, categoryId, name, posterUrl, backdropUrl,
         year, rating, durationSecs, plot, streamUrl, containerExt, remoteId, addedAt,
     )
-    if (httpHeaders == null && drmConfig == null && manifestType == null) return base
-    val withHeaders = Objects.hash(base, httpHeaders)
-    val withDrm = if (drmConfig == null) withHeaders else Objects.hash(withHeaders, drmConfig)
-    return if (manifestType == null) withDrm else Objects.hash(withDrm, manifestType)
+    val withExtras = if (httpHeaders == null && drmConfig == null && manifestType == null) {
+        base
+    } else {
+        val withHeaders = Objects.hash(base, httpHeaders)
+        val withDrm = if (drmConfig == null) withHeaders else Objects.hash(withHeaders, drmConfig)
+        if (manifestType == null) withDrm else Objects.hash(withDrm, manifestType)
+    }
+    return if (!isAdult) withExtras else Objects.hash(withExtras, true)
 }
 
-fun SeriesEntity.computeContentHash(): Int = Objects.hash(
-    sourceId, categoryId, name, posterUrl, backdropUrl,
-    year, rating, plot, remoteId, addedAt,
-)
+fun SeriesEntity.computeContentHash(): Int {
+    val base = Objects.hash(
+        sourceId, categoryId, name, posterUrl, backdropUrl,
+        year, rating, plot, remoteId, addedAt,
+    )
+    return if (!isAdult) base else Objects.hash(base, true)
+}

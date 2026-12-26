@@ -55,4 +55,10 @@ interface CategoryDao {
             "AND NOT EXISTS (SELECT 1 FROM movies WHERE movies.categoryId = categories.id)",
     )
     suspend fun deleteEmptyMovieCategories(sourceId: Long): Int
+
+    @Query("SELECT * FROM categories")
+    suspend fun getAllOnce(): List<CategoryEntity>
+
+    @Query("SELECT * FROM categories WHERE sourceId IN (:sourceIds)")
+    suspend fun getBySourcesOnce(sourceIds: List<Long>): List<CategoryEntity>
 }

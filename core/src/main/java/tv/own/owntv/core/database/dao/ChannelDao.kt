@@ -523,4 +523,14 @@ interface ChannelDao {
         sourceIds: List<Long>,
         limit: Int,
     ): Flow<List<ChannelWithWatchedAt>>
+
+    /** Lightweight rows for one-shot adult purge and hidden-item counting. */
+    @Query("SELECT id, sourceId, categoryId, name, isAdult FROM channels WHERE id > :afterId ORDER BY id ASC LIMIT :limit")
+    suspend fun scanAdultFilterRows(afterId: Long, limit: Int): List<tv.own.owntv.core.database.entity.AdultFilterRow>
+
+    @Query("SELECT id, sourceId, categoryId, name, isAdult FROM channels WHERE sourceId IN (:sourceIds) AND id > :afterId ORDER BY id ASC LIMIT :limit")
+    suspend fun scanAdultFilterRowsForSources(sourceIds: List<Long>, afterId: Long, limit: Int): List<tv.own.owntv.core.database.entity.AdultFilterRow>
+
+    @Query("DELETE FROM channels WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>): Int
 }

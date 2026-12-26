@@ -363,4 +363,14 @@ interface MovieDao {
             "WHERE m.sourceId IN (:sourceIds) AND h.itemId IS NULL ORDER BY f.addedAt DESC LIMIT :limit",
     )
     suspend fun unwatchedFavorites(profileId: Long, sourceIds: List<Long>, limit: Int): List<MovieEntity>
+
+    /** Lightweight rows for one-shot adult purge and hidden-item counting. */
+    @Query("SELECT id, sourceId, categoryId, name, isAdult FROM movies WHERE id > :afterId ORDER BY id ASC LIMIT :limit")
+    suspend fun scanAdultFilterRows(afterId: Long, limit: Int): List<tv.own.owntv.core.database.entity.AdultFilterRow>
+
+    @Query("SELECT id, sourceId, categoryId, name, isAdult FROM movies WHERE sourceId IN (:sourceIds) AND id > :afterId ORDER BY id ASC LIMIT :limit")
+    suspend fun scanAdultFilterRowsForSources(sourceIds: List<Long>, afterId: Long, limit: Int): List<tv.own.owntv.core.database.entity.AdultFilterRow>
+
+    @Query("DELETE FROM movies WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>): Int
 }

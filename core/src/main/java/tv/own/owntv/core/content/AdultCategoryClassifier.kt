@@ -18,14 +18,23 @@ import tv.own.owntv.core.database.entity.CategoryEntity
 object AdultCategoryClassifier {
     private val safeExceptions = listOf(
         Regex("\\badult\\s+swim\\b"),
+        Regex("\\badult\\s+contemporary\\s+music\\b"),
+        Regex("\\bsex\\s+and\\s+the\\s+city\\b"),
+        Regex("\\bsex\\s+education\\b"),
+        Regex("\\bcinema\\s+21\\b"),
+        Regex("\\b21\\s+jump\\s+street\\b"),
+        Regex("\\bfox\\s+18\\b"),
+        Regex("\\bplus\\s+18\\s+club\\b"),
+        Regex("\\b(?:adulting|essex|sussex|middlesex|wessex)\\b"),
     )
 
     private val adultMarkers = listOf(
         Regex("(?:^|\\s)(?:18\\+|\\+18|21\\+|\\+21)(?:$|\\s)"),
+        Regex("\\bx\\s+x\\s+x\\b"),
         Regex("\\b(?:adult|adults|xxx|porn|porno|pornography|erotic|erotica|erotik|sex|sexy|playboy|hustler|redlight)\\b"),
         Regex("\\b(?:adulte|adultes|adulto|adultos|adulti|volwassenen|vuxen|voksne|aikuisille)\\b"),
         Regex("\\b(?:dla\\s+doros.ych|pro\\s+dospele|pro\\s+dospely|fur\\s+erwachsene|para\\s+adultos)\\b"),
-        Regex("(?:yetiskin|для\\s+взрослых|взрослые|للكبار|بالغين|成人|成年人|성인)"),
+        Regex("(?:yetiskin|для\\s+взрослых|взрослые|للكبار|بالغين|إباحي|اباحي|اباحية|إباحية|سكس|بورن|成人|成年人|성인)"),
         Regex("\\brated\\s+r\\b"),
     )
 

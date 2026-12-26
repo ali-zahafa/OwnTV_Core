@@ -23,15 +23,18 @@ data class XtLiveStream(
     /** The panel's own `direct_source`, when it publishes a non-blank one. A last-resort retry URL
      *  only — see [tv.own.owntv.core.database.entity.ChannelEntity.directSource]. */
     val directSource: String? = null,
+    val isAdult: Boolean = false,
 )
 data class XtVod(
     val streamId: String, val name: String, val icon: String?, val rating: Double?, val plot: String?,
     val categoryId: String?, val containerExt: String?, val added: Long?,
+    val isAdult: Boolean = false,
 )
 data class XtSeries(
     val seriesId: String, val name: String, val cover: String?, val plot: String?,
     val rating: Double?, val categoryId: String?, val year: Int?,
     val added: Long? = null, val lastModified: Long? = null,
+    val isAdult: Boolean = false,
 )
 data class XtEpisode(
     val id: String, val seasonNumber: Int, val episodeNumber: Int, val title: String, val containerExt: String?,
@@ -157,9 +160,9 @@ class XtreamClient(private val http: HttpClient) {
         streamLive(
             s = s,
             categoryId = categoryId,
-            transform = { streamId, name, icon, epgChannelId, itemCategoryId, num, archive, archiveDays, directSource ->
+            transform = { streamId, name, icon, epgChannelId, itemCategoryId, num, archive, archiveDays, directSource, isAdult ->
                 XtLiveStream(
-                    streamId, name, icon, epgChannelId, itemCategoryId, num, archive, archiveDays, directSource,
+                    streamId, name, icon, epgChannelId, itemCategoryId, num, archive, archiveDays, directSource, isAdult,
                 )
             },
             onItem = onItem,
@@ -179,6 +182,7 @@ class XtreamClient(private val http: HttpClient) {
             archive: Boolean,
             archiveDays: Int,
             directSource: String?,
+            isAdult: Boolean,
         ) -> T?,
         onItem: suspend (T) -> Unit,
         onProgress: ((Long, Long?) -> Unit)? = null,
@@ -197,8 +201,8 @@ class XtreamClient(private val http: HttpClient) {
         streamVod(
             s = s,
             categoryId = categoryId,
-            transform = { streamId, name, icon, rating, plot, itemCategoryId, containerExt, added ->
-                XtVod(streamId, name, icon, rating, plot, itemCategoryId, containerExt, added)
+            transform = { streamId, name, icon, rating, plot, itemCategoryId, containerExt, added, isAdult ->
+                XtVod(streamId, name, icon, rating, plot, itemCategoryId, containerExt, added, isAdult)
             },
             onItem = onItem,
             onProgress = onProgress,
@@ -216,6 +220,7 @@ class XtreamClient(private val http: HttpClient) {
             categoryId: String?,
             containerExt: String?,
             added: Long?,
+            isAdult: Boolean,
         ) -> T?,
         onItem: suspend (T) -> Unit,
         onProgress: ((Long, Long?) -> Unit)? = null,
@@ -234,8 +239,8 @@ class XtreamClient(private val http: HttpClient) {
         streamSeries(
             s = s,
             categoryId = categoryId,
-            transform = { seriesId, name, cover, plot, rating, itemCategoryId, year, added, lastModified ->
-                XtSeries(seriesId, name, cover, plot, rating, itemCategoryId, year, added, lastModified)
+            transform = { seriesId, name, cover, plot, rating, itemCategoryId, year, added, lastModified, isAdult ->
+                XtSeries(seriesId, name, cover, plot, rating, itemCategoryId, year, added, lastModified, isAdult)
             },
             onItem = onItem,
             onProgress = onProgress,
@@ -254,6 +259,7 @@ class XtreamClient(private val http: HttpClient) {
             year: Int?,
             added: Long?,
             lastModified: Long?,
+            isAdult: Boolean,
         ) -> T?,
         onItem: suspend (T) -> Unit,
         onProgress: ((Long, Long?) -> Unit)? = null,
@@ -1132,6 +1138,11 @@ class XtreamClient(private val http: HttpClient) {
         val YEAR = Regex("\\b(19|20)\\d{2}\\b")
     }
 
+    private fun isAdultFlag(raw: String?): Boolean {
+        val v = raw?.trim() ?: return false
+        return v == "1" || v.equals("true", ignoreCase = true) || v.equals("yes", ignoreCase = true)
+    }
+
     private fun <T : Any> readLiveStreamAs(
         reader: JsonReader,
         transform: (
@@ -1144,6 +1155,7 @@ class XtreamClient(private val http: HttpClient) {
             archive: Boolean,
             archiveDays: Int,
             directSource: String?,
+            isAdult: Boolean,
         ) -> T?,
     ): T? {
         if (reader.peek() != JsonToken.BEGIN_OBJECT) {
@@ -1159,6 +1171,7 @@ class XtreamClient(private val http: HttpClient) {
         var archive = false
         var archiveDays = 0
         var directSource: String? = null
+        var isAdult = false
 
         reader.beginObject()
         while (reader.hasNext()) {
@@ -1177,12 +1190,13 @@ class XtreamClient(private val http: HttpClient) {
                 // reachable inside their network. Kept strictly as a last-resort retry (see
                 // `ChannelEntity.directSource`), and blank — which is what most panels send — is null.
                 "direct_source" -> directSource = reader.nextScalarStringOrNull()?.takeIf { it.isNotBlank() }
+                "is_adult", "adult" -> if (isAdultFlag(reader.nextScalarStringOrNull())) isAdult = true
                 else -> reader.skipValue()
             }
         }
         reader.endObject()
         return streamId?.let {
-            transform(it, name, icon, epgChannelId, categoryId, num, archive, archiveDays, directSource)
+            transform(it, name, icon, epgChannelId, categoryId, num, archive, archiveDays, directSource, isAdult)
         }
     }
 
@@ -1197,6 +1211,7 @@ class XtreamClient(private val http: HttpClient) {
             categoryId: String?,
             containerExt: String?,
             added: Long?,
+            isAdult: Boolean,
         ) -> T?,
     ): T? {
         if (reader.peek() != JsonToken.BEGIN_OBJECT) {
@@ -1212,6 +1227,7 @@ class XtreamClient(private val http: HttpClient) {
         var categoryId: String? = null
         var containerExt: String? = null
         var added: Long? = null
+        var isAdult = false
 
         reader.beginObject()
         while (reader.hasNext()) {
@@ -1225,12 +1241,13 @@ class XtreamClient(private val http: HttpClient) {
                 "category_id" -> categoryId = reader.nextScalarStringOrNull()
                 "container_extension" -> containerExt = reader.nextScalarStringOrNull()
                 "added" -> added = reader.nextLongOrNull()
+                "is_adult", "adult" -> if (isAdultFlag(reader.nextScalarStringOrNull())) isAdult = true
                 else -> reader.skipValue()
             }
         }
         reader.endObject()
         val cleanPlot = plot?.takeIf { it.isNotBlank() } ?: description?.takeIf { it.isNotBlank() }
-        return streamId?.let { transform(it, name, icon, rating, cleanPlot, categoryId, containerExt, added) }
+        return streamId?.let { transform(it, name, icon, rating, cleanPlot, categoryId, containerExt, added, isAdult) }
     }
 
     private fun <T : Any> readSeriesAs(
@@ -1245,6 +1262,7 @@ class XtreamClient(private val http: HttpClient) {
             year: Int?,
             added: Long?,
             lastModified: Long?,
+            isAdult: Boolean,
         ) -> T?,
     ): T? {
         if (reader.peek() != JsonToken.BEGIN_OBJECT) {
@@ -1260,6 +1278,7 @@ class XtreamClient(private val http: HttpClient) {
         var year: Int? = null
         var added: Long? = null
         var lastModified: Long? = null
+        var isAdult = false
 
         reader.beginObject()
         while (reader.hasNext()) {
@@ -1273,6 +1292,7 @@ class XtreamClient(private val http: HttpClient) {
                 "year" -> year = reader.nextIntOrNull()
                 "added" -> added = reader.nextScalarStringOrNull()?.toLongOrNull()
                 "last_modified" -> lastModified = reader.nextScalarStringOrNull()?.toLongOrNull()
+                "is_adult", "adult" -> if (isAdultFlag(reader.nextScalarStringOrNull())) isAdult = true
                 else -> reader.skipValue()
             }
         }
@@ -1288,6 +1308,7 @@ class XtreamClient(private val http: HttpClient) {
                 year,
                 added,
                 lastModified,
+                isAdult,
             )
         }
     }

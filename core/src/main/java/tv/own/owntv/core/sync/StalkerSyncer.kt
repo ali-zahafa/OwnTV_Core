@@ -213,6 +213,7 @@ internal class StalkerSyncer(
                             sortOrder = order++,
                             catchup = ch.archive,
                             catchupDays = ch.archiveDuration,
+                            isAdult = ch.isAdult,
                     ))
                     if (fieldDiffSample.size < FIELD_DIFF_SAMPLE) fieldDiffSample.add(entity)
                     add(entity)
@@ -419,6 +420,7 @@ internal class StalkerSyncer(
                     streamUrl = item.cmd ?: "", containerExt = null, remoteId = item.id,
                     // Portal `added` date when the panel exposes one; null falls through to playlist order.
                     addedAt = item.addedAt, sortOrder = order,
+                    isAdult = item.isAdult,
                 )
             },
         )
@@ -451,6 +453,7 @@ internal class StalkerSyncer(
         year = item.year, remoteId = item.id, sortOrder = order,
         // Portal `added` date when the panel exposes one; null falls through to playlist order.
         addedAt = item.addedAt,
+        isAdult = item.isAdult,
     )
 
     /**
@@ -893,6 +896,7 @@ internal class StalkerSyncer(
                     posterUrl = item.poster, rating = item.rating, plot = item.plot,
                     streamUrl = item.cmd ?: "", containerExt = null, remoteId = item.id,
                     addedAt = item.addedAt, sortOrder = order,
+                    isAdult = item.isAdult,
                 )
             },
             shows = shows,

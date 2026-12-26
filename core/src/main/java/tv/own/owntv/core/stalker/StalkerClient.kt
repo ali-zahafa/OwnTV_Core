@@ -74,6 +74,7 @@ open class StalkerClient(okHttpClient: OkHttpClient) {
         val genreId: String?,
         val archive: Boolean,
         val archiveDuration: Int,
+        val isAdult: Boolean = false,
     )
 
     /**
@@ -100,6 +101,7 @@ open class StalkerClient(okHttpClient: OkHttpClient) {
         // `is_series` on a `type=vod` row: a show filed in the film catalogue. Portals with no series
         // section of their own list every show this way.
         val isSeries: Boolean = false,
+        val isAdult: Boolean = false,
     )
 
     /** One page of `get_ordered_list`: the items plus the totals needed to page through the rest. */
@@ -673,6 +675,7 @@ open class StalkerClient(okHttpClient: OkHttpClient) {
             categoryId = (f["category_id"] ?: f["category"])?.takeIf { it.isNotBlank() && it != "*" },
             addedAt = parseAddedAt(f["added"]),
             isSeries = isFlagSet(f["is_series"]),
+            isAdult = isFlagSet(f["censored"]) || isFlagSet(f["is_adult"]) || isFlagSet(f["adult"]),
         )
     }
 
@@ -817,6 +820,7 @@ open class StalkerClient(okHttpClient: OkHttpClient) {
             genreId = f["tv_genre_id"]?.takeIf { it.isNotBlank() },
             archive = hasArchive(f),
             archiveDuration = archiveDays(f["tv_archive_duration"]),
+            isAdult = isFlagSet(f["censored"]) || isFlagSet(f["is_adult"]) || isFlagSet(f["adult"]),
         )
     }
 

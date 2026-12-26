@@ -215,6 +215,7 @@ internal class M3uSyncer(
                         httpHeaders = StreamHeaders.encode(entry.headers),
                         drmConfig = DrmConfig.encode(entry.drm),
                         manifestType = ManifestType.encode(entry.manifestType),
+                        isAdult = entry.isAdult,
                     ))
                 }
                 channels.forEach { seenChannelKeys.add(it.remoteId!!) }
@@ -253,6 +254,7 @@ internal class M3uSyncer(
                         httpHeaders = StreamHeaders.encode(entry.headers),
                         drmConfig = DrmConfig.encode(entry.drm),
                         manifestType = ManifestType.encode(entry.manifestType),
+                        isAdult = entry.isAdult,
                     )
                 }
                 movies.forEach { seenMovieKeys.add(it.remoteId!!) }
@@ -345,6 +347,7 @@ internal class M3uSyncer(
                         posterUrl = show.logo,
                         remoteId = key,
                         sortOrder = show.order,
+                        isAdult = show.isAdult,
                     )
                     // The series hash folds in the episode list: a playlist that only adds S01E06
                     // must count as changed even though the show row itself is identical.
@@ -424,8 +427,9 @@ internal class M3uSyncer(
                         e.groupTitle?.let { queueCategory(MediaType.SERIES, it) }
                         val parsed = parseM3uEpisode(e.name)
                         val show = seriesAccumulator.getOrPut(parsed.show.lowercase()) {
-                            M3uShowAccumulator(name = parsed.show, logo = e.logo, group = e.groupTitle, order = order++)
+                            M3uShowAccumulator(name = parsed.show, logo = e.logo, group = e.groupTitle, order = order++, isAdult = e.isAdult)
                         }
+                        if (e.isAdult) show.isAdult = true
                         val episode = if (parsed.episode > 0) parsed.episode else show.episodes.count { it.season == parsed.season } + 1
                         show.episodes.add(
                             M3uEpisodeRow(
@@ -548,6 +552,7 @@ internal class M3uSyncer(
         val logo: String?,
         val group: String?,
         val order: Int,
+        var isAdult: Boolean = false,
     ) {
         val episodes = ArrayList<M3uEpisodeRow>()
     }

@@ -620,13 +620,22 @@
 1	technical	core/src/main/java/tv/own/owntv/core/companion/CompanionPayload.kt	OFF
 4	empty	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\0
 1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	(?:^|\\s)(?:18\\+|\\+18|21\\+|\\+21)(?:$|\\s)
-1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	(?:yetiskin|для\\s+взрослых|взрослые|للكبار|بالغين|成人|成年人|성인)
+1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	(?:yetiskin|для\\s+взрослых|взрослые|للكبار|بالغين|إباحي|اباحي|اباحية|إباحية|سكس|بورن|成人|成年人|성인)
 1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	[^\\p{L}\\p{N}+]
 1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\b(?:adulte|adultes|adulto|adultos|adulti|volwassenen|vuxen|voksne|aikuisille)\\b
+1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\b(?:adulting|essex|sussex|middlesex|wessex)\\b
 1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\b(?:adult|adults|xxx|porn|porno|pornography|erotic|erotica|erotik|sex|sexy|playboy|hustler|redlight)\\b
 1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\b(?:dla\\s+doros.ych|pro\\s+dospele|pro\\s+dospely|fur\\s+erwachsene|para\\s+adultos)\\b
+1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\b21\\s+jump\\s+street\\b
+1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\badult\\s+contemporary\\s+music\\b
 1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\badult\\s+swim\\b
+1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\bcinema\\s+21\\b
+1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\bfox\\s+18\\b
+1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\bplus\\s+18\\s+club\\b
 1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\brated\\s+r\\b
+1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\bsex\\s+and\\s+the\\s+city\\b
+1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\bsex\\s+education\\b
+1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\bx\\s+x\\s+x\\b
 1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\p{M}+
 1	regex	core/src/main/java/tv/own/owntv/core/content/AdultCategoryClassifier.kt	\\s+
 1	protocol	core/src/main/java/tv/own/owntv/core/content/AirDate.kt	0000
@@ -831,6 +840,13 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/Migration58To59.kt	trending_snapshots
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/Migration58To59.kt	watch_history
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/Migration58To59.kt	year
+1	sql	core/src/main/java/tv/own/owntv/core/database/Migration59To60.kt	ALTER TABLE `channels` ADD COLUMN `isAdult` INTEGER NOT NULL DEFAULT 0
+1	sql	core/src/main/java/tv/own/owntv/core/database/Migration59To60.kt	ALTER TABLE `movies` ADD COLUMN `isAdult` INTEGER NOT NULL DEFAULT 0
+1	sql	core/src/main/java/tv/own/owntv/core/database/Migration59To60.kt	ALTER TABLE `series` ADD COLUMN `isAdult` INTEGER NOT NULL DEFAULT 0
+1	sql	core/src/main/java/tv/own/owntv/core/database/Migration59To60.kt	channels
+3	sql	core/src/main/java/tv/own/owntv/core/database/Migration59To60.kt	isAdult
+1	sql	core/src/main/java/tv/own/owntv/core/database/Migration59To60.kt	movies
+1	sql	core/src/main/java/tv/own/owntv/core/database/Migration59To60.kt	series
 18	sql	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	,
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	?
@@ -1226,8 +1242,10 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	DELETE FROM categories WHERE sourceId = :sourceId AND mediaType = :type AND remoteId IN (:remoteIds)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	JOIN sources ON sources.id = categories.sourceId
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	ORDER BY sources.sortOrder ASC, sources.createdAt ASC, sources.id ASC, categories.sortOrder ASC, categories.name ASC
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	SELECT * FROM categories
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	SELECT * FROM categories WHERE id = :id
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	SELECT * FROM categories WHERE sourceId = :sourceId AND mediaType = :type AND remoteId IN (:remoteIds)
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	SELECT * FROM categories WHERE sourceId IN (:sourceIds)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	SELECT COUNT(*) FROM categories WHERE sourceId IN (:sourceIds) AND mediaType = :type
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	SELECT categories.* FROM categories
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	SELECT remoteId FROM categories WHERE sourceId = :sourceId AND mediaType = :type AND remoteId IS NOT NULL
@@ -1243,6 +1261,7 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	AND f.mediaType = 'LIVE' AND c.sourceId IN (:sourceIds) AND (c.categoryId IS NULL OR c.categoryId NOT IN (:excluded))
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	AND h.mediaType = 'LIVE' AND c.sourceId IN (:sourceIds) AND (c.categoryId IS NULL OR c.categoryId NOT IN (:excluded))
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	AND id IN (SELECT rowid FROM channels_fts WHERE channels_fts MATCH :query) ORDER BY nameKey ASC, name ASC
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	DELETE FROM channels WHERE id IN (:ids)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	DELETE FROM channels WHERE sourceId = :sourceId
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	DELETE FROM channels WHERE sourceId = :sourceId AND remoteId IN (:remoteIds)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	DELETE FROM channels WHERE sourceId = :sourceId AND remoteId IS NULL
@@ -1305,6 +1324,8 @@
 2	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT c.*, h.watchedAt FROM channels c
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT categoryId, COUNT(*) AS itemCount FROM channels
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT id, remoteId, sortOrder, number FROM channels WHERE sourceId = :sourceId ORDER BY sortOrder ASC, id ASC
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT id, sourceId, categoryId, name, isAdult FROM channels WHERE id > :afterId ORDER BY id ASC LIMIT :limit
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT id, sourceId, categoryId, name, isAdult FROM channels WHERE sourceId IN (:sourceIds) AND id > :afterId ORDER BY id ASC LIMIT :limit
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT remoteId FROM channels WHERE sourceId = :sourceId AND categoryId IN (:categoryIds) AND remoteId IS NOT NULL
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT remoteId FROM channels WHERE sourceId = :sourceId AND remoteId IS NOT NULL
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT remoteId FROM channels WHERE sourceId = :sourceId AND remoteId IS NOT NULL LIMIT 1
@@ -1543,6 +1564,7 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	AND h.mediaType = 'MOVIE' AND m.sourceId IN (:sourceIds) AND (m.categoryId IS NULL OR m.categoryId NOT IN (:excluded))
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	AND id IN (SELECT rowid FROM movies_fts WHERE movies_fts MATCH :ftsQuery) ORDER BY nameKey ASC, name ASC LIMIT :limit
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	AND id IN (SELECT rowid FROM movies_fts WHERE movies_fts MATCH :query) ORDER BY nameKey ASC, name ASC
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	DELETE FROM movies WHERE id IN (:ids)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	DELETE FROM movies WHERE sourceId = :sourceId
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	DELETE FROM movies WHERE sourceId = :sourceId AND remoteId IN (:remoteIds)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	DELETE FROM movies WHERE sourceId = :sourceId AND remoteId IS NULL
@@ -1586,6 +1608,8 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	SELECT COUNT(*) FROM watch_history h INNER JOIN movies m ON m.id = h.itemId WHERE h.profileId = :profileId
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	SELECT categoryId, COUNT(*) AS itemCount FROM movies
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	SELECT categoryId, COUNT(*) AS itemCount FROM movies WHERE sourceId = :sourceId AND categoryId IS NOT NULL GROUP BY categoryId
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	SELECT id, sourceId, categoryId, name, isAdult FROM movies WHERE id > :afterId ORDER BY id ASC LIMIT :limit
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	SELECT id, sourceId, categoryId, name, isAdult FROM movies WHERE sourceId IN (:sourceIds) AND id > :afterId ORDER BY id ASC LIMIT :limit
 2	sql	core/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	SELECT id, sourceId, categoryId, name, year, remoteId, sortOrder, canonicalTitle,
 7	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	SELECT m.* FROM movies m
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/MovieDao.kt	SELECT m.* FROM movies m INNER JOIN favorites f ON f.itemId = m.id AND f.mediaType = 'MOVIE'
@@ -1737,6 +1761,7 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	DELETE FROM episodes WHERE seriesId = :seriesId
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	DELETE FROM seasons WHERE id IN (:ids)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	DELETE FROM seasons WHERE seriesId = :seriesId
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	DELETE FROM series WHERE id IN (:ids)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	DELETE FROM series WHERE sourceId = :sourceId
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	DELETE FROM series WHERE sourceId = :sourceId AND remoteId IN (:remoteIds)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	DELETE FROM series WHERE sourceId = :sourceId AND remoteId IS NULL
@@ -1787,6 +1812,8 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	SELECT categoryId, COUNT(*) AS itemCount FROM series WHERE sourceId = :sourceId AND categoryId IS NOT NULL GROUP BY categoryId
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	SELECT e.* FROM episodes e JOIN series s ON s.id = e.seriesId WHERE s.sourceId = :sourceId AND e.remoteId = :remoteId LIMIT 1
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	SELECT e.* FROM episodes e JOIN series s ON s.id = e.seriesId WHERE s.sourceId = :sourceId AND e.remoteId IN (:remoteIds)
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	SELECT id, sourceId, categoryId, name, isAdult FROM series WHERE id > :afterId ORDER BY id ASC LIMIT :limit
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	SELECT id, sourceId, categoryId, name, isAdult FROM series WHERE sourceId IN (:sourceIds) AND id > :afterId ORDER BY id ASC LIMIT :limit
 2	sql	core/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	SELECT id, sourceId, categoryId, name, year, remoteId, sortOrder, canonicalTitle,
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	SELECT remoteId FROM series WHERE sourceId = :sourceId AND categoryId = :categoryId AND remoteId IS NOT NULL
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/SeriesDao.kt	SELECT remoteId FROM series WHERE sourceId = :sourceId AND categoryId IN (:categoryIds) AND remoteId IS NOT NULL
@@ -1939,7 +1966,7 @@
 4	room-schema	core/src/main/java/tv/own/owntv/core/database/entity/CatalogBackfillEntities.kt	sourceId
 4	empty	core/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	\0
 7	room-schema	core/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	''
-7	room-schema	core/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	0
+10	room-schema	core/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	0
 4	room-schema	core/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	addedAt
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	categories
 13	room-schema	core/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	categoryId
@@ -3354,30 +3381,45 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	#EXTM3U
 1	technical	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	#EXTVLCOPT:
 1	technical	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	#KODIPROP:
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	+18
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	+21
 1	technical	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	.manifest_headers
 1	technical	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	.stream_header
 1	technical	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	.stream_headers
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	1
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	18+
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	21+
 1	technical	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	://
 2	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	="
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	M3uParser
 1	technical	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	UTF-8
+2	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	adult
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	adults only
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	age-rating
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	catchup
 2	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	catchup-correction
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	catchup-days
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	catchup-source
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	catchup-type
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	censored
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	group-title
 2	technical	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	http-
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	is-adult
 2	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	movie
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	nc-17
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	parse end entries=$entries totalMs=${SystemClock.elapsedRealtime() - startedAt}
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	parse progress entries=$entries deltaMs=${now - lastLogAt}
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	parse start
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	parseOrReadMs=$parseOrReadDelta callbackMs=$callbackDelta
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	r-18
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	r18
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	rating
 2	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	series
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	shift
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	timeshift
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	totalMs=${now - startedAt}
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	totalParseOrReadMs=${metrics.parseOrReadMs} totalCallbackMs=${metrics.callbackMs}
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	true
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	tvg-chno
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	tvg-id
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	tvg-logo
@@ -3386,7 +3428,10 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	type
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	url-tvg
 2	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	vod
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	x
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	x-tvg-url
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	xxx
+1	protocol	core/src/main/java/tv/own/owntv/core/parser/M3uParser.kt	yes
 1	technical	core/src/main/java/tv/own/owntv/core/parser/ProgressiveVideoUrl.kt	://
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/ProgressiveVideoUrl.kt	avi
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/ProgressiveVideoUrl.kt	file
@@ -3470,7 +3515,7 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	-._~!$&'()*+,;=:@
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	0
 1	technical	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	0123456789ABCDEF
-2	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	1
+3	json	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	1
 1	technical	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	GMT$sign${(minutes / 60).toString().padStart(2, '0')}:${(minutes % 60).toString().padStart(2, '0')}
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	Stream truncated after $count items label=$label — partial list kept
 2	technical	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	UTC
@@ -3479,6 +3524,7 @@
 1	regex	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	\\b(19|20)\\d{2}\\b
 1	json	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	active_cons
 3	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	added
+3	json	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	adult
 2	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	air_date
 2	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	airdate
 1	json	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	auth
@@ -3512,6 +3558,7 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	id
 2	json	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	info
 1	log	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	isXtreamAccount: no (${e.message})
+3	json	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	is_adult
 1	json	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	is_trial
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	last_modified
 1	technical	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	max_connections
@@ -3548,10 +3595,12 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	totalMs=${SystemClock.elapsedRealtime() - startedAt}
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	totalMs=${now - startedAt}
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	totalParseOrReadMs=${metrics.parseOrReadMs} totalCallbackMs=${metrics.callbackMs}
+1	json	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	true
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	tv_archive
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	tv_archive_duration
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	user_info
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	year
+1	json	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	yes
 1	technical	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	yyyy-MM-dd HH:mm:ss
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	yyyy-MM-dd:HH-mm
 1	protocol	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	—
@@ -5773,11 +5822,13 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	\\d{4}
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	action=
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	added
+2	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	adult
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	archive
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	auto
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	block_msg
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	category
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	category_id
+2	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	censored
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	ch_id
 5	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	cmd
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	cover
@@ -5797,6 +5848,7 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	http://
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	https://
 9	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	id
+2	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	is_adult
 1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	is_file
 1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	is_series
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	itv

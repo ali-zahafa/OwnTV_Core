@@ -85,7 +85,8 @@ internal class XtreamSyncer(
                         num: Int?,
                         archive: Boolean,
                         archiveDays: Int,
-                        directSource: String? ->
+                        directSource: String?,
+                        isAdult: Boolean ->
                         seenCategory(categoryId)
                         tv.own.owntv.core.customize.ChannelNameCleanup.apply(s, ChannelEntity(
                             sourceId = s.id, categoryId = catMap[categoryId], name = name,
@@ -96,6 +97,7 @@ internal class XtreamSyncer(
                             // Stored, never tuned — the last-resort retry only. See the field's KDoc for
                             // why preferring it over `liveUrl` would break working channels.
                             directSource = directSource?.takeIf { it != xtream.liveUrl(s, streamId) },
+                            isAdult = isAdult,
                         ))
                     }
                     XtreamStreams(
@@ -131,7 +133,8 @@ internal class XtreamSyncer(
                             plot: String?,
                             categoryId: String?,
                             containerExt: String?,
-                            added: Long? ->
+                            added: Long?,
+                            isAdult: Boolean ->
                             seenCategory(categoryId)
                             MovieEntity(
                                 sourceId = s.id, categoryId = catMap[categoryId], name = name,
@@ -140,6 +143,7 @@ internal class XtreamSyncer(
                                 containerExt = containerExt, remoteId = streamId,
                                 addedAt = added?.takeIf { it > 0L }?.let { if (it < 10_000_000_000L) it * 1000L else it },
                                 sortOrder = order++,
+                                isAdult = isAdult,
                             )
                         }
                         XtreamStreams(
@@ -173,7 +177,8 @@ internal class XtreamSyncer(
                             plot: String?,
                             rating: Double?,
                             categoryId: String?,
-                            year: Int?, added: Long?, lastModified: Long? ->
+                            year: Int?, added: Long?, lastModified: Long?,
+                            isAdult: Boolean ->
                             seenCategory(categoryId)
                             SeriesEntity(
                                 sourceId = s.id, categoryId = catMap[categoryId], name = name,
@@ -183,6 +188,7 @@ internal class XtreamSyncer(
                                     if (it < 10_000_000_000L) it * 1000L else it
                                 },
                                 sortOrder = order++,
+                                isAdult = isAdult,
                             )
                         }
                         XtreamStreams(

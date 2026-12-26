@@ -39,6 +39,8 @@ data class M3uEntry(
     val manifestType: tv.own.owntv.core.player.ManifestType? = null,
     /** `catchup-correction` in minutes — the entry's own, else the `#EXTM3U` line's; 0 when neither. */
     val catchupCorrectionMin: Int = 0,
+    /** Provider-supplied adult flag from `#EXTINF` attributes or adult `group-title` marker. */
+    val isAdult: Boolean = false,
 ) {
     /** Tagged as series content — per-episode entries like "Show S01E05" grouped into shows. */
     val isSeries: Boolean get() = type == "series" || tvgType == "series"
@@ -113,10 +115,17 @@ class M3uParser {
                     // Legacy SIPTV `timeshift="N"`: N days of archive in the `shift` convention. Only when
                     // the entry says nothing in the newer attributes, which win.
                     val timeshiftDays = attrs.attr("timeshift")?.toIntOrNull()?.takeIf { catchup == null && it > 0 }
+                    val groupTitle = attrs.attr("group-title")
+                    val adultFlag = isM3uAdultFlag(attrs.attr("is-adult")) ||
+                        isM3uAdultFlag(attrs.attr("adult")) ||
+                        isM3uAdultFlag(attrs.attr("censored")) ||
+                        isM3uAdultRating(attrs.attr("age-rating")) ||
+                        isM3uAdultRating(attrs.attr("rating")) ||
+                        tv.own.owntv.core.content.AdultCategoryClassifier.isAdult(groupTitle)
                     pending = PendingExtInf(
                         name = displayName(line, attrs),
                         logo = attrs.attr("tvg-logo"),
-                        groupTitle = attrs.attr("group-title"),
+                        groupTitle = groupTitle,
                         tvgId = attrs.attr("tvg-id"),
                         tvgChno = attrs.attr("tvg-chno")?.toIntOrNull(),
                         type = attrs.attr("type"),
@@ -125,6 +134,7 @@ class M3uParser {
                         catchupSource = attrs.attr("catchup-source"),
                         catchupDays = attrs.attr("catchup-days")?.toIntOrNull() ?: timeshiftDays,
                         catchupCorrectionMin = correctionMinutes(attrs.attr("catchup-correction")) ?: headerCorrectionMin,
+                        isAdult = adultFlag,
                     )
                 }
 
@@ -179,6 +189,7 @@ class M3uParser {
                                         tv.own.owntv.core.player.ManifestType.fromKodiProps(it)
                                     },
                                     catchupCorrectionMin = p.catchupCorrectionMin,
+                                    isAdult = p.isAdult,
                                 ),
                             )
                         } finally {
@@ -231,7 +242,20 @@ class M3uParser {
         val catchupSource: String?,
         val catchupDays: Int?,
         val catchupCorrectionMin: Int,
+        val isAdult: Boolean = false,
     )
+
+    private fun isM3uAdultFlag(raw: String?): Boolean {
+        val v = raw?.trim() ?: return false
+        return v == "1" || v.equals("true", ignoreCase = true) || v.equals("yes", ignoreCase = true)
+    }
+
+    private fun isM3uAdultRating(raw: String?): Boolean {
+        val v = raw?.trim()?.lowercase(java.util.Locale.ROOT) ?: return false
+        return v == "18+" || v == "+18" || v == "21+" || v == "+21" ||
+            v == "nc-17" || v == "r18" || v == "r-18" || v == "xxx" ||
+            v == "x" || v == "adults only" || v == "adult"
+    }
 
     /** `catchup-correction` is in hours and may be fractional or negative ("-1.5"); null when it is
      *  not a number. Rounded to whole minutes, which is all a guide time ever needs. */
