@@ -596,7 +596,7 @@ internal class StalkerSyncer(
                     // (category index, page, index-in-page) so sortOrder is DETERMINISTIC provider order —
                     // worker-pool arrival order is racy, and since sortOrder isn't part of the content
                     // hash a scrambled first sync would be frozen forever.
-                    val items = Channel<Triple<StalkerClient.VodItem, Long?, Int>>(capacity = 4096)
+                    val items = Channel<Triple<StalkerClient.VodItem, Long?, Int>>(capacity = 512)
                     val fetchStart = SystemClock.elapsedRealtime()
                     val pagesFetched = java.util.concurrent.atomic.AtomicInteger(0)
 

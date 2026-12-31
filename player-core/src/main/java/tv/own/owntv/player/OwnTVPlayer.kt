@@ -6509,6 +6509,76 @@ class OwnTVPlayer(
                 }
             }
         }
+        // Continuous live audio watchdog: the one-shot surround check above only covers seconds 7–11
+        // when multichannel is enabled. If a live channel hits a mid-stream PMT/sample-rate switch or
+        // PTS jump minutes later, mpv's AudioTrack can stall silently while video keeps playing. Poll
+        // audio-pts periodically (stereo and surround alike): first soft-cycle aid / ao-reload, and if
+        // still frozen on the next check, reopen the live stream automatically without manual zapping.
+        if (isLiveContent) {
+            val agen = loadGeneration
+            scope.launch {
+                var prevAudioPts: Double? = null
+                var prevTimePos: Double? = null
+                var frozenStrikes = 0
+                var reloadAttempted = false
+                delay(15_000L)
+                while (agen == loadGeneration && isLiveContent) {
+                    delay(5_000L)
+                    if (agen != loadGeneration || !isLiveContent) break
+                    val reading = kotlinx.coroutines.CompletableDeferred<Triple<Double?, Double?, Boolean>>()
+                    mpvAsync {
+                        val paused = getPropertyString("pause") == "yes"
+                        val seeking = getPropertyString("seeking") == "yes"
+                        val hasAudio = getPropertyString("aid").let { it != null && it != "no" && it != "false" }
+                        val aPts = getPropertyString("audio-pts")?.toDoubleOrNull()
+                        val tPos = getPropertyString("time-pos")?.toDoubleOrNull()
+                        reading.complete(Triple(aPts, tPos, !paused && !seeking && hasAudio))
+                    }
+                    val (curAudioPts, curTimePos, active) =
+                        kotlinx.coroutines.withTimeoutOrNull(1_500L) { reading.await() } ?: continue
+                    if (!active || curAudioPts == null || curTimePos == null) {
+                        prevAudioPts = curAudioPts
+                        prevTimePos = curTimePos
+                        frozenStrikes = 0
+                        continue
+                    }
+                    val pAudio = prevAudioPts
+                    val pTime = prevTimePos
+                    prevAudioPts = curAudioPts
+                    prevTimePos = curTimePos
+                    if (pAudio == null || pTime == null) continue
+                    val videoMoved = curTimePos - pTime >= 2.0
+                    val audioFrozen = kotlin.math.abs(curAudioPts - pAudio) < 0.25
+                    if (videoMoved && audioFrozen) {
+                        frozenStrikes++
+                        if (frozenStrikes == 1 && !reloadAttempted) {
+                            android.util.Log.w(TAG, "live audio watchdog: audio-pts frozen at $curAudioPts while time-pos=$curTimePos — cycling audio output")
+                            mpvAsync {
+                                val savedAid = getPropertyString("aid")
+                                if (savedAid != null && savedAid != "no" && savedAid != "false") {
+                                    setPropertyString("aid", "no")
+                                    Thread.sleep(120L)
+                                    setPropertyString("aid", savedAid)
+                                }
+                                runCatching { command(arrayOf("ao-reload")) }
+                            }
+                        } else if (frozenStrikes >= 2) {
+                            android.util.Log.w(TAG, "live audio watchdog: audio still frozen after cycle — reloading live stream in place")
+                            reloadAttempted = true
+                            onMain {
+                                if (agen == loadGeneration && isLiveContent) {
+                                    reloadCurrentInPlace()
+                                }
+                            }
+                            break
+                        }
+                    } else if (curAudioPts > pAudio + 0.5) {
+                        frozenStrikes = 0
+                        reloadAttempted = false
+                    }
+                }
+            }
+        }
         // Frame rate for a stream that never declares one. Live MPEG-TS usually has no
         // `container-fps`, which is the ONLY thing that feeds [_videoFps] — so on mpv live the
         // fps stayed null, AutoFrameRateEffect got null, and Auto frame rate silently did

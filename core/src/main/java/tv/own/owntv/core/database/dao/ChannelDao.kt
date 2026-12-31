@@ -279,6 +279,18 @@ interface ChannelDao {
     @Query("SELECT * FROM channels WHERE categoryId = :categoryId ORDER BY nameKey ASC, name ASC")
     fun pagingByCategoryAlpha(categoryId: Long): PagingSource<Int, ChannelEntity>
 
+    @Query("SELECT * FROM channels WHERE categoryId IN (:categoryIds) ORDER BY sortOrder ASC, name ASC")
+    fun pagingByCategoryIds(categoryIds: List<Long>): PagingSource<Int, ChannelEntity>
+
+    @Query("SELECT * FROM channels WHERE categoryId IN (:categoryIds) ORDER BY nameKey ASC, name ASC")
+    fun pagingByCategoryIdsAlpha(categoryIds: List<Long>): PagingSource<Int, ChannelEntity>
+
+    @Query("SELECT * FROM channels WHERE categoryId IN (:categoryIds) AND nameKey LIKE '%' || :key || '%' ORDER BY nameKey ASC, name ASC")
+    fun searchInCategoryIds(key: String, categoryIds: List<Long>): PagingSource<Int, ChannelEntity>
+
+    @Query("SELECT COUNT(*) FROM channels WHERE categoryId IN (:categoryIds)")
+    fun countByCategoryIds(categoryIds: List<Long>): Flow<Int>
+
     @Query("SELECT * FROM channels WHERE sourceId IN (:sourceIds) ORDER BY nameKey ASC, name ASC")
     fun pagingAll(sourceIds: List<Long>): PagingSource<Int, ChannelEntity>
 

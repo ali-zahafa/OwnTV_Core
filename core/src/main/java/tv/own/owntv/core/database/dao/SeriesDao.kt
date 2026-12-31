@@ -167,6 +167,24 @@ interface SeriesDao {
     @Query("SELECT * FROM series WHERE categoryId = :categoryId ORDER BY addedAt DESC, sortOrder DESC, id DESC")
     fun pagingByCategoryDateAdded(categoryId: Long): PagingSource<Int, SeriesEntity>
 
+    @Query("SELECT * FROM series WHERE categoryId IN (:categoryIds) ORDER BY sortOrder ASC, name ASC")
+    fun pagingByCategoryIds(categoryIds: List<Long>): PagingSource<Int, SeriesEntity>
+
+    @Query("SELECT * FROM series WHERE categoryId IN (:categoryIds) ORDER BY nameKey ASC, name ASC")
+    fun pagingByCategoryIdsAlpha(categoryIds: List<Long>): PagingSource<Int, SeriesEntity>
+
+    @Query("SELECT * FROM series WHERE categoryId IN (:categoryIds) ORDER BY rating DESC, name ASC")
+    fun pagingByCategoryIdsRating(categoryIds: List<Long>): PagingSource<Int, SeriesEntity>
+
+    @Query("SELECT * FROM series WHERE categoryId IN (:categoryIds) ORDER BY addedAt DESC, sortOrder DESC, id DESC")
+    fun pagingByCategoryIdsDateAdded(categoryIds: List<Long>): PagingSource<Int, SeriesEntity>
+
+    @Query("SELECT * FROM series WHERE categoryId IN (:categoryIds) AND nameKey LIKE '%' || :key || '%' ORDER BY nameKey ASC, name ASC")
+    fun searchInCategoryIds(key: String, categoryIds: List<Long>): PagingSource<Int, SeriesEntity>
+
+    @Query("SELECT COUNT(*) FROM series WHERE categoryId IN (:categoryIds)")
+    fun countByCategoryIds(categoryIds: List<Long>): Flow<Int>
+
     @Query("SELECT * FROM series WHERE sourceId IN (:sourceIds) AND nameKey LIKE '%' || :key || '%' ORDER BY addedAt DESC, sortOrder DESC, id DESC")
     fun searchAllDateAdded(key: String, sourceIds: List<Long>): PagingSource<Int, SeriesEntity>
 

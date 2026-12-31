@@ -1466,6 +1466,28 @@ class LivePreviewEngine(
             // this channel, and reconnecting only fetches the same data again. Measured: corrupt AC-3 frames
             // crashed Media3's reader on every reconnect, one frame then a freeze, for the whole 2-minute
             // ladder. Fail the load so the tune controller can give the channel to mpv.
+            if (tune.hasPlayed && !tune.gaveUp &&
+                (error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED)
+            ) {
+                val alreadyStereo = audioWatchdog.outputWasStereoPcm || !AudioOutputPolicy.allowsMultichannel(surroundMode)
+                when (audioRescue.next(alreadyStereo, audioWatchdog.soundedForMs)) {
+                    AudioRescue.Step.REBUILD -> {
+                        LiveDiagnosticsLog.event("${error.errorCodeName} mid-stream — rebuilding player to recover audio sink")
+                        rebuildForSettingChange()
+                        return
+                    }
+                    AudioRescue.Step.STEREO_REBUILD -> {
+                        LiveDiagnosticsLog.event("${error.errorCodeName} mid-stream — latching stereo and rebuilding")
+                        AudioOutputPolicy.latchStereo("exo/live: ${error.errorCodeName}")
+                        PlaybackErrorLog.event(context, "ExoPlayer", live = true, reason = PlayerFailureReason.STEREO_FALLBACK, detail = error.errorCodeName)
+                        announceStereoFallback()
+                        rebuildForSettingChange()
+                        return
+                    }
+                    AudioRescue.Step.KEEP_PICTURE -> Unit
+                }
+            }
             if (tune.hasPlayed && !tune.gaveUp && isContentFailure(error) && ++tune.contentFailures >= CONTENT_FAILURE_LIMIT) {
                 tune.contentBroken = true
                 LiveDiagnosticsLog.event("${error.errorCodeName} again after playing — this stream's content is unplayable on ExoPlayer")

@@ -162,6 +162,24 @@ interface MovieDao {
     @Query("SELECT * FROM movies WHERE categoryId = :categoryId ORDER BY addedAt DESC, sortOrder DESC, id DESC")
     fun pagingByCategoryDateAdded(categoryId: Long): PagingSource<Int, MovieEntity>
 
+    @Query("SELECT * FROM movies WHERE categoryId IN (:categoryIds) ORDER BY sortOrder ASC, name ASC")
+    fun pagingByCategoryIds(categoryIds: List<Long>): PagingSource<Int, MovieEntity>
+
+    @Query("SELECT * FROM movies WHERE categoryId IN (:categoryIds) ORDER BY nameKey ASC, name ASC")
+    fun pagingByCategoryIdsAlpha(categoryIds: List<Long>): PagingSource<Int, MovieEntity>
+
+    @Query("SELECT * FROM movies WHERE categoryId IN (:categoryIds) ORDER BY rating DESC, name ASC")
+    fun pagingByCategoryIdsRating(categoryIds: List<Long>): PagingSource<Int, MovieEntity>
+
+    @Query("SELECT * FROM movies WHERE categoryId IN (:categoryIds) ORDER BY addedAt DESC, sortOrder DESC, id DESC")
+    fun pagingByCategoryIdsDateAdded(categoryIds: List<Long>): PagingSource<Int, MovieEntity>
+
+    @Query("SELECT * FROM movies WHERE categoryId IN (:categoryIds) AND nameKey LIKE '%' || :key || '%' ORDER BY nameKey ASC, name ASC")
+    fun searchInCategoryIds(key: String, categoryIds: List<Long>): PagingSource<Int, MovieEntity>
+
+    @Query("SELECT COUNT(*) FROM movies WHERE categoryId IN (:categoryIds)")
+    fun countByCategoryIds(categoryIds: List<Long>): Flow<Int>
+
     @Query("SELECT * FROM movies WHERE sourceId IN (:sourceIds) AND nameKey LIKE '%' || :key || '%' ORDER BY addedAt DESC, sortOrder DESC, id DESC")
     fun searchAllDateAdded(key: String, sourceIds: List<Long>): PagingSource<Int, MovieEntity>
 

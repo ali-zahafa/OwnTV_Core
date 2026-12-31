@@ -514,7 +514,7 @@ internal class XtreamSyncer(
          * limit counts streams. Raise it no further: the per-category fallback fans out underneath
          * this, and a panel that rate-limits answers 429.
          */
-        private const val PHASE_CONCURRENCY = 3
+        private const val PHASE_CONCURRENCY = 1
 
         /**
          * The categories the bulk stream list never referenced. A panel can serve a complete-looking
