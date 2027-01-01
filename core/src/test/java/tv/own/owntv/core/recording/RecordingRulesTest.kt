@@ -22,6 +22,15 @@ import tv.own.owntv.core.model.SourceType
  * concurrency/reserve rule and clash → MISSED — are all here.
  */
 class RecordingRulesTest {
+    @Test
+    fun `only unsuccessful attempts can be scheduled again`() {
+        assertTrue(RecordingRules.canSchedule(null))
+        assertEquals(
+            setOf(RecordingStatus.FAILED, RecordingStatus.MISSED, RecordingStatus.CANCELLED),
+            RecordingStatus.entries.filter { RecordingRules.canSchedule(it) }.toSet(),
+        )
+    }
+
 
     // --- The 500 MB floor ---
 
@@ -106,11 +115,14 @@ class RecordingRulesTest {
     }
 
     @Test
-    fun `running out of room stays a failure however much was captured`() {
-        // The user has to be told why it is short, and "completed" would not tell them.
+    fun `a recording cut short by a full drive can be watched and says why it is short`() {
+        assertEquals(
+            RecordingStatus.COMPLETED to RecordingFailure.NO_SPACE,
+            RecordingRules.outcomeOf(bytes = 4_000_000_000L, failure = RecordingFailure.NO_SPACE),
+        )
         assertEquals(
             RecordingStatus.FAILED to RecordingFailure.NO_SPACE,
-            RecordingRules.outcomeOf(bytes = 4_000_000_000L, failure = RecordingFailure.NO_SPACE),
+            RecordingRules.outcomeOf(bytes = 0, failure = RecordingFailure.NO_SPACE),
         )
     }
 

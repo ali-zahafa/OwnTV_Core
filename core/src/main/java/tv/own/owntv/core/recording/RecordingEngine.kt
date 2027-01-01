@@ -36,6 +36,7 @@ import tv.own.owntv.core.network.ConnectivityObserver
 import tv.own.owntv.core.network.HttpClient
 import tv.own.owntv.core.network.LearnedUserAgent
 import tv.own.owntv.core.network.StreamHeaders
+import tv.own.owntv.core.player.LiveSessionLimit
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.core.settings.SourceOverrides
 import tv.own.owntv.core.storage.MediaFolders
@@ -130,6 +131,27 @@ class RecordingEngine(
         queueDirty = true
     }
 
+    /** A recording whose window is over waits to be sent. */
+    @Volatile
+    private var sendQueued = false
+
+    /**
+     * Take up a recording that is still on this device because its server could not take it. Its row says
+     * "recording" again, as after an interruption: with its window open it goes on in the same file,
+     * otherwise it is only sent. Null when there is nothing to take up, or its server is not set up any more.
+     */
+    suspend fun goOn(row: RecordingEntity): RecordingEntity? {
+        if (!RecordingSchedule.isUnsent(row)) return null
+        val remote = server.target(row.filePath) ?: return null
+        if (!server.canWrite(remote)) return null
+        // The archive would begin at the start again, behind what is there.
+        val stopMs = if (RecordingSchedule.isCatchUp(row)) minOf(row.stopMs, clock()) else row.stopMs
+        val again = row.copy(status = RecordingStatus.RECORDING, stopMs = stopMs, updatedAt = clock())
+        recordingDao.update(again)
+        if (RecordingRules.shouldStop(clock(), stopMs)) sendQueued = true
+        return again
+    }
+
     /** True while anything is being written — what the worker checks before it lets go. */
     val isRecording: Boolean get() = active.isNotEmpty()
 
@@ -144,9 +166,14 @@ class RecordingEngine(
     suspend fun drainQueue(onProgress: (RecordingProgress) -> Unit) = coroutineScope {
         val report: (RecordingProgress) -> Unit = { activityTracker.progress(it); onProgress(it) }
         // Beside the recordings and not before them: a join or an upload takes minutes, and a programme does not wait.
-        val leftovers = launch(Dispatchers.IO) { joinLeftovers() }
+        sendQueued = false
+        var leftovers = launch(Dispatchers.IO) { joinLeftovers() }
         while (currentCoroutineContext().isActive) {
             queueDirty = false
+            if (sendQueued && !leftovers.isActive) {
+                sendQueued = false
+                leftovers = launch(Dispatchers.IO) { joinLeftovers() }
+            }
             val now = clock()
             val reserve = settings.recordingReserveConnection()
             // Checked once per pass, not per row: it is one system call and every row this pass gets
@@ -180,7 +207,7 @@ class RecordingEngine(
                 if (row == null || RecordingRules.isOverrunning(clock(), row.stopMs)) running.job.cancel()
             }
             if (active.isEmpty() && !leftovers.isActive) {
-                if (queueDirty) continue else return@coroutineScope
+                if (queueDirty || sendQueued) continue else return@coroutineScope
             }
             delay(POLL_MS)
         }
@@ -261,6 +288,7 @@ class RecordingEngine(
      */
     suspend fun deleteLeftovers(recording: RecordingEntity) = withContext(Dispatchers.IO) {
         captures.remove(recording.id)
+        checkpoint(recording).delete()
         val target = localTarget(recording)
         join.delete(recording.id, target)
         if (target == null) return@withContext
@@ -311,10 +339,14 @@ class RecordingEngine(
         // Only a recording that was cut off goes on from memory; a retry of a finished one starts afresh.
         if (row.status != RecordingStatus.RECORDING) {
             captures.remove(id)
-            join.delete(id, target)
+            checkpoint(row).delete()
         }
         val capture = captures.getOrPut(id) {
-            Capture(RecordingOutput(target, RecordingParts(context, target), fileLimitOf(target)), row.stopMs)
+            Capture(RecordingOutput(target, RecordingParts(context, target), fileLimitOf(target)), row.stopMs).also {
+                if (row.status == RecordingStatus.RECORDING && RecordingSchedule.isCatchUp(row) &&
+                    (it.bytes > 0 || join.hasFiles(id, target) || keptOnShare(row, target))
+                ) it.restore(checkpoint(row))
+            }
         }
         recordingDao.updateProgress(
             id = id,
@@ -328,6 +360,7 @@ class RecordingEngine(
         )
 
         var failure = RecordingFailure.NONE
+        var archiveRetries = -1
         var attempt = 0
         try {
             while (currentCoroutineContext().isActive && !RecordingRules.shouldStop(clock(), capture.stopMs)) {
@@ -349,17 +382,36 @@ class RecordingEngine(
                 if (reason == RecordingFailure.STREAM_UNAVAILABLE && channelOf(row) == null) {
                     reason = RecordingFailure.CHANNEL_GONE
                 }
-                failure = reason
-                if (RecordingRules.isFinal(reason)) break
+                if (RecordingRules.isFinal(reason)) {
+                    failure = reason
+                    break
+                }
                 // The end was moved while this attempt still went by the old one.
                 if (reason == RecordingFailure.NONE && RecordingRules.shouldStop(clock(), row.stopMs) &&
                     !RecordingRules.shouldStop(clock(), capture.stopMs)
                 ) continue
+                val saved = capture.ts.savedMs ?: capture.mediaMs ?: 0L.takeIf { capture.bytes == 0L }
+                if (reason == RecordingFailure.NONE && RecordingSchedule.isCatchUp(row) && saved != null &&
+                    archiveShort(row.programmeStopMs - row.programmeStartMs, saved)
+                ) {
+                    reason = RecordingFailure.NETWORK
+                    if (archiveRetries < 0) archiveRetries = 0
+                }
+                failure = if (archiveRetries >= 0 && reason != RecordingFailure.NONE) RecordingFailure.NETWORK else reason
+                if (archiveRetries >= 0) {
+                    if (archiveRetries >= 3 || saved == null) break
+                    archiveRetries++
+                }
                 // NONE means the attempt ended of its own accord rather than by failing: the window
                 // closed, the playlist said `#EXT-X-ENDLIST`, or an archive stream served the whole
                 // programme. None of those is worth reconnecting for.
                 if (reason == RecordingFailure.NONE) break
                 android.util.Log.i(TAG, "recording attempt $attempt ended early id=$id: $reason")
+                if (reason == RecordingFailure.NO_CONNECTION) {
+                    // The playlist did not state its limit: note it as playback does, then the preview lets go.
+                    channelOf(row)?.streamUrl?.let(LiveSessionLimit::singleSession)
+                    streams.recordingRefused(row.sourceId)
+                }
                 if (RecordingRules.shouldStop(clock(), capture.stopMs)) break
                 // Earned back by a long run of good recording: hours later, the next drop is as brief as the first.
                 if (RecordingRules.wasHealthy(clock() - attemptStart)) attempt = 1
@@ -375,6 +427,7 @@ class RecordingEngine(
                     recordingDao.getById(id) != null
                 ) {
                     android.util.Log.i(TAG, "recording interrupted by the system, stays open id=$id")
+                    if (RecordingSchedule.isCatchUp(row)) capture.save(checkpoint(row))
                     writeProgress(row, maxOf(row.bytes, capture.bytes), pathOf(row, capture.output))
                 } else {
                     conclude(row, capture.output.first, failure, startedAt)
@@ -417,6 +470,7 @@ class RecordingEngine(
     private suspend fun conclude(
         row: RecordingEntity, target: MediaTarget, failure: RecordingFailure, startedAt: Long, late: Boolean = false,
     ) {
+        checkpoint(row).delete()
         val capture = captures.remove(row.id)
         val remote = server.target(row.filePath)
         val halves = join.hasFiles(row.id, target)
@@ -451,7 +505,7 @@ class RecordingEngine(
             row, bytes, reason, row.startedAt ?: startedAt, finished.stored, direct,
             endedAt = if (late) endOf(row) else clock(),
             // Sent one by one, the files of a server recording could not be numbered together later.
-            withParts = remote == null || joined?.outcome != RecordingJoin.Outcome.NO_SPACE,
+            withParts = remote == null || joined == null || joined.outcome == RecordingJoin.Outcome.DONE,
         )
     }
 
@@ -596,24 +650,26 @@ class RecordingEngine(
         var empty = true
         body.byteStream().use { input ->
             try {
+                var checkpointMs = capture.ts.savedMs ?: 0L
                 val buffer = ByteArray(BUFFER_BYTES)
                 while (true) {
                     currentCoroutineContext().ensureActive()
                     mayGoOn(row, capture, output)?.let { return it }
                     val read = input.read(buffer)
                     if (read < 0) {
-                        // End of body means opposite things for the two kinds of recording. An
-                        // archive stream ends because it has served the whole programme; a live
-                        // stream never ends of its own accord, so when it does the provider
-                        // dropped us and the right answer is to reconnect and append.
-                        if (empty && laterMs > 0) {
-                            capture.wholeArchive = true // not served from there: from the start, then
-                            return RecordingFailure.NETWORK
-                        }
+                        // The outer loop checks how much of the archive actually arrived.
+                        if (empty && laterMs > 0) capture.wholeArchive = true
                         return if (catchUp) RecordingFailure.NONE else RecordingFailure.NETWORK
                     }
                     empty = false
                     recorder.feed(buffer, read)
+                    // A fast archive can deliver minutes between two progress reports.
+                    if (catchUp) capture.ts.savedMs?.let { saved ->
+                        if (saved - checkpointMs >= 5_000) {
+                            capture.save(checkpoint(row))
+                            checkpointMs = saved
+                        }
+                    }
                     report(row, output.totalBytes, pathOf(row, capture.output), onProgress)
                 }
             } finally {
@@ -711,8 +767,15 @@ class RecordingEngine(
         override fun write(track: HlsTrack, bytes: ByteArray, offset: Int, length: Int) =
             capture.pair?.write(track.ordinal, bytes, offset, length) ?: output.write(bytes, offset, length)
 
-        override fun end(track: HlsTrack, segment: HlsMediaPlaylist.Segment, complete: Boolean) =
-            capture.pair?.close() ?: output.endSegment()
+        override fun end(track: HlsTrack, segment: HlsMediaPlaylist.Segment, complete: Boolean) {
+            capture.pair?.close() ?: output.endSegment(complete)
+            if (complete && RecordingSchedule.isCatchUp(row)) {
+                if (track == HlsTrack.MAIN) {
+                    capture.mediaMs = (capture.mediaMs ?: 0L) + (segment.durationSecs * 1000).toLong()
+                }
+                capture.save(checkpoint(row), track, segment.sequence)
+            }
+        }
 
         override fun finished() = output.close()
     }
@@ -732,6 +795,7 @@ class RecordingEngine(
         headers: Map<String, String>,
         onProgress: (RecordingProgress) -> Unit,
     ): RecordingFailure {
+        capture.isDash = true
         val source = DashSource(
             call = { client.newCall(request(it, userAgent, headers)).execute() },
             position = capture.dash,
@@ -766,7 +830,9 @@ class RecordingEngine(
                 val target = localTarget(row) ?: continue
                 if (join.hasFiles(row.id, target)) continue // [joinLeftovers]
                 val direct = keptOnShare(row, target)
-                finish(row, maxOf(row.bytes, target.length()), RecordingFailure.NETWORK, row.startedAt ?: clock(), target.stored, direct, endedAt = endOf(row))
+                // One taken up again by [goOn] still has its reason, and was not cut short.
+                val reason = if (row.failure == RecordingFailure.NONE) RecordingFailure.NETWORK else RecordingFailure.NONE
+                finish(row, maxOf(row.bytes, target.length()), reason, row.startedAt ?: clock(), target.stored, direct, endedAt = endOf(row))
             } finally {
                 lateJoins.remove(id)
             }
@@ -782,6 +848,7 @@ class RecordingEngine(
     private suspend fun joinLeftovers() {
         try {
             recoverInterrupted()
+            deleteUnreachable()
             for (folder in recordingFolders()) for (id in join.idsIn(folder)) {
                 currentCoroutineContext().ensureActive()
                 if (active.containsKey(id) || id in suppressed || id in unjoinable) continue
@@ -815,6 +882,16 @@ class RecordingEngine(
         }
     }
 
+    /** Files that waited here for a server and that no recording names any more: nobody can open, send or delete them. */
+    private suspend fun deleteUnreachable() {
+        val old = context.noBackupFilesDir.listFiles().orEmpty().filter {
+            it.extension in STAGED_EXTENSIONS && it.lastModified() in 1..clock() - ORPHAN_AFTER_MS
+        }.mapNotNull { file -> STAGED_ID.find(file.name)?.let { file to it.value } }
+        if (old.isEmpty()) return
+        val named = recordingDao.filePaths()
+        old.filter { (_, id) -> named.none { id in it } }.forEach { (file, _) -> file.delete() }
+    }
+
     /** Wherever temp files can be: beside every recording there is, where new ones go, and in the app's own folders. */
     private suspend fun recordingFolders(): Set<File> {
         val beside = recordingDao.filePaths().mapNotNull { (MediaTarget.of(context, it) as? MediaTarget.Path)?.file?.parentFile }
@@ -834,6 +911,9 @@ class RecordingEngine(
         val now = clock()
         if (now - lastReportAt < PROGRESS_INTERVAL_MS) return
         lastReportAt = now
+        if (RecordingSchedule.isCatchUp(row)) {
+            captures[row.id]?.takeIf { it.ts.savedMs != null }?.save(checkpoint(row))
+        }
         writeProgress(row, bytes, path)
         onProgress(RecordingProgress(row.id, row.title, row.channelName, bytes, row.stopMs))
     }
@@ -883,8 +963,10 @@ class RecordingEngine(
             val file = (MediaTarget.of(context, filePath) as? MediaTarget.Path)?.file
             // The same rule as a device recording: an attempt that dropped and reconnected earlier
             // still leaves a recording worth keeping. Publishing refuses a file too small to play.
-            val keep = failure != RecordingFailure.NO_SPACE && failure != RecordingFailure.ENCRYPTED &&
-                failure != RecordingFailure.DRM_PROTECTED
+            // Room that ran out here says nothing about the server. Only while files still wait to be joined
+            // does nothing go there yet ([withParts]).
+            val keep = failure != RecordingFailure.ENCRYPTED && failure != RecordingFailure.DRM_PROTECTED &&
+                withParts
             if (keep && file != null) {
                 for (attempt in 0..2) {
                     try {
@@ -893,7 +975,7 @@ class RecordingEngine(
                             destination = result.first
                             finalBytes = result.second
                             status = RecordingStatus.COMPLETED
-                            reason = RecordingFailure.NONE
+                            reason = if (failure == RecordingFailure.NO_SPACE) failure else RecordingFailure.NONE
                         } else if (status == RecordingStatus.COMPLETED) {
                             destination = server.publishRecording(remote, file)
                         }
@@ -903,6 +985,7 @@ class RecordingEngine(
                             if (e is DownloadServer.Failure) "${e.reason} ${e.status}" else e.javaClass.simpleName)
                         if (e is DownloadServer.Failure && e.reason == DownloadReason.NO_SPACE) {
                             reason = RecordingFailure.NO_SPACE
+                            notSent = false
                             break
                         }
                         notSent = status == RecordingStatus.COMPLETED
@@ -914,12 +997,17 @@ class RecordingEngine(
                 status = RecordingStatus.FAILED
                 // A recording that is all here and could not be sent is the server's fault, whatever the
                 // channel did before.
-                if (reason != RecordingFailure.NO_SPACE) {
-                    reason = if (notSent) RecordingFailure.SERVER_UNAVAILABLE
-                        else failure.takeUnless { it == RecordingFailure.NONE } ?: RecordingFailure.NETWORK
+                if (notSent) {
+                    reason = RecordingFailure.SERVER_UNAVAILABLE
+                } else if (reason != RecordingFailure.NO_SPACE) {
+                    reason = failure.takeUnless { it == RecordingFailure.NONE } ?: RecordingFailure.NETWORK
                 }
             }
         }
+        // Keep playable bytes, but show why the archive is incomplete even after publication.
+        if (status == RecordingStatus.COMPLETED && RecordingSchedule.isCatchUp(row) &&
+            failure == RecordingFailure.NETWORK
+        ) reason = failure
         recordingDao.updateProgress(
             id = row.id,
             status = status,
@@ -1042,6 +1130,8 @@ class RecordingEngine(
     private fun canRecordInto(target: MediaTarget): Boolean =
         target.ensureWritable() && RecordingRules.hasSpace(target.usableSpace())
 
+    private fun checkpoint(row: RecordingEntity) = File(context.noBackupFilesDir, "archive-${row.id}.resume")
+
     /** One recording's memory across connections; see [captures]. */
     private class Capture(val output: RecordingOutput, @Volatile var stopMs: Long) {
         val hls = HlsPosition()
@@ -1058,6 +1148,44 @@ class RecordingEngine(
 
         /** The provider's archive does not serve this programme from later on. */
         var wholeArchive = false
+        var mediaMs: Long? = null
+        var isDash = false
+        private val saved = BooleanArray(2)
+
+        // Save the clocks and both segment cursors together. The sink closes a segment just before
+        // the source advances its cursor, so include the segment that just finished.
+        fun save(file: File, track: HlsTrack? = null, sequence: Long = -1) {
+            if (track != null) saved[track.ordinal] = true
+            // A picture without any sound yet cannot be joined, so it must not count as recorded.
+            if (pair != null && !saved.all { it }) return
+            val positions = if (isDash) dash.tracks.map { it.lastNumber }
+                else listOf(hls.main.lastSequence, hls.sound.lastSequence)
+            val state = listOf(ts.startMs, ts.clockMs, ts.flagsKeyframes, mediaMs, isDash) +
+                positions.mapIndexed { i, n -> if (track?.ordinal == i) sequence else n } + output.totalBytes
+            try {
+                val temp = File(file.parentFile, file.name + ".tmp")
+                temp.writeText(state.joinToString(","))
+                if (!temp.renameTo(file) && file.delete()) temp.renameTo(file)
+            } catch (_: java.io.IOException) {
+                // Keep recording if the private folder cannot take a checkpoint.
+            }
+        }
+
+        fun restore(file: File) {
+            val fields = runCatching { file.readText().split(',') }.getOrNull() ?: return
+            if (fields.size != 8) return
+            ts.startMs = fields[0].toLongOrNull()
+            ts.clockMs = fields[1].toLongOrNull()
+            ts.flagsKeyframes = fields[2].toBoolean()
+            mediaMs = fields[3].toLongOrNull()
+            isDash = fields[4].toBoolean()
+            // Where the clock decides, what is there twice is left out by it.
+            if (ts.startMs == null) fields[7].toLongOrNull()?.let(output::cutBack)
+            for (i in 0..1) {
+                val n = fields[5 + i].toLongOrNull() ?: continue
+                if (isDash) dash.tracks[i].done(n) else (if (i == 0) hls.main else hls.sound).done(n)
+            }
+        }
 
         val bytes: Long get() = pair?.bytes ?: directOutput?.totalBytes ?: output.totalBytes
 
@@ -1102,5 +1230,15 @@ class RecordingEngine(
         /** Addresses go by the minute and players start at a keyframe; this much is asked for a second time. */
         const val ARCHIVE_OVERLAP_MS = 30_000L
         const val ORPHAN_AFTER_MS = 7 * 24 * 60 * 60_000L
+
+        /** What [stage] names a file after, see [tv.own.owntv.core.download.ServerDownloadTarget.id]. */
+        val STAGED_ID = Regex("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+        val STAGED_EXTENSIONS = setOf("ts", "mp4")
     }
+}
+
+/** Allow for guide rounding and padding without overlooking a large part of a short programme. */
+internal fun archiveShort(expectedMs: Long, savedMs: Long): Boolean {
+    val tolerance = (expectedMs / 10).coerceIn(15_000L, 120_000L)
+    return expectedMs - savedMs > tolerance
 }

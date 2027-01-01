@@ -227,14 +227,15 @@ data class EpgRefresh(
     }
 }
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "owntv_settings")
+// Both internal only so a test can check which keys are stored.
+internal val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "owntv_settings")
 
 /**
  * The positions written while the user browses — last channel, last category per section — kept apart
  * from the settings file. Each one used to be a write to `owntv_settings`, and every write there
  * re-runs every settings collector in both engines and every screen. Copied over once, on first open.
  */
-private val Context.positionStore: DataStore<Preferences> by preferencesDataStore(
+internal val Context.positionStore: DataStore<Preferences> by preferencesDataStore(
     name = "owntv_positions",
     produceMigrations = { context -> listOf(PositionsFromSettings(context)) },
 )
@@ -381,6 +382,27 @@ class SettingsRepository(private val context: Context, private val localeStore: 
     private fun <T> profilePositionKey(shared: Preferences.Key<T>, profileId: Long): Preferences.Key<T> {
         val name = ProfilePositions.name(shared.name, profileId)
         return (if (shared == Keys.LAST_LIVE_CHANNEL) longPreferencesKey(name) else stringPreferencesKey(name)) as Preferences.Key<T>
+    }
+
+    /**
+     * Drops every setting kept for [profileId], for a profile being deleted: a restored profile can get
+     * the same id and would inherit them. A new per-profile key belongs here.
+     */
+    suspend fun forgetProfile(profileId: Long) {
+        context.dataStore.edit { prefs ->
+            listOf("startup_mode_", "startup_channel_").forEach { prefs.remove(stringPreferencesKey("$it$profileId")) }
+            prefs.remove(booleanPreferencesKey("hide_new_categories_$profileId"))
+            prefs.remove(downloadsAllowedKey(profileId))
+            tv.own.owntv.core.model.MediaType.entries.forEach { prefs.remove(historyEnabledKey(profileId, it)) }
+            prefs.remove(homeConfigKey(profileId))
+            prefs.remove(sportsConfigKey(profileId))
+            prefs.remove(filePlacesKey(profileId))
+            prefs.remove(stringPreferencesKey("$PREF_AUDIO_LANG_PREFIX$profileId"))
+            prefs.remove(stringPreferencesKey("$PREF_SUB_LANG_PREFIX$profileId"))
+        }
+        forgetProfilePositions(profileId)
+        forgetProfilePins(profileId)
+        forgetProfileDisplay(profileId)
     }
 
     /** Drops [profileId]'s remembered positions, for a profile being deleted. */
@@ -581,6 +603,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         // What the player's swipes do on a touch screen. Every default is the behaviour the phone app
         // already had, so nobody's gestures change until they ask.
         val SWIPE_SIDEWAYS_LIVE = stringPreferencesKey("swipe_sideways_live")
+        val SWIPE_SEEK_VOD = booleanPreferencesKey("swipe_seek_vod")
         val SWIPE_DOWN_ACTION = stringPreferencesKey("swipe_down_action")
         val SWIPE_LEVELS = booleanPreferencesKey("swipe_levels")
         val DOWNLOADS_WIFI_ONLY = booleanPreferencesKey("downloads_wifi_only")
@@ -1055,7 +1078,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
     // --- Weather chip (top bar): show/hide + manual location override for VPN users ---
 
     /** Show the weather chip in the top bar (default ON). */
-    val weatherEnabled: Flow<Boolean> = prefsFlow { it[Keys.WEATHER_ENABLED] ?: true }
+    val weatherEnabled: Flow<Boolean> = prefsFlow { it[Keys.WEATHER_ENABLED] ?: false }
 
     suspend fun setWeatherEnabled(enabled: Boolean) {
         context.dataStore.edit { it[Keys.WEATHER_ENABLED] = enabled }
@@ -1111,8 +1134,8 @@ class SettingsRepository(private val context: Context, private val localeStore: 
             runCatching { tv.own.owntv.core.metadata.MetadataMode.valueOf(raw) }.getOrNull()?.let { return it }
         }
         // No explicit mode yet — derive from the legacy boolean toggle.
-        return if (p[Keys.METADATA_ENABLED] == false) tv.own.owntv.core.metadata.MetadataMode.PROVIDER
-        else tv.own.owntv.core.metadata.MetadataMode.PROVIDER_PLUS_TMDB
+        return if (p[Keys.METADATA_ENABLED] == true) tv.own.owntv.core.metadata.MetadataMode.PROVIDER_PLUS_TMDB
+        else tv.own.owntv.core.metadata.MetadataMode.PROVIDER
     }
 
     suspend fun setMetadataMode(mode: tv.own.owntv.core.metadata.MetadataMode) {
@@ -1344,7 +1367,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         }
 
     /** Automatically check GitHub Releases for a newer version shortly after launch. */
-    val updateCheckOnStart: Flow<Boolean> = prefsFlow { it[Keys.UPDATE_CHECK_ON_START] ?: true }
+    val updateCheckOnStart: Flow<Boolean> = prefsFlow { it[Keys.UPDATE_CHECK_ON_START] ?: false }
 
     suspend fun setUpdateCheckOnStart(enabled: Boolean) {
         context.dataStore.edit { it[Keys.UPDATE_CHECK_ON_START] = enabled }
@@ -1674,6 +1697,12 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         context.dataStore.edit { it[Keys.SWIPE_SIDEWAYS_LIVE] = mode.name }
     }
 
+    /** Whether a sideways swipe rewinds and fast-forwards a film, an episode or a catch-up programme. On by default. */
+    val swipeSeekVod: Flow<Boolean> = prefsFlow { it[Keys.SWIPE_SEEK_VOD] ?: true }
+    suspend fun setSwipeSeekVod(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SWIPE_SEEK_VOD] = enabled }
+    }
+
     /** What a swipe down the player does: shrink it into the mini player, or (Live TV) open the channel list. */
     enum class SwipeDownAction { MINI_PLAYER, CHANNELS }
 
@@ -1945,9 +1974,12 @@ class SettingsRepository(private val context: Context, private val localeStore: 
     val externalPlayerSeries: Flow<Boolean> = prefsFlow { it[Keys.EXTERNAL_PLAYER_SERIES] ?: it[Keys.EXTERNAL_PLAYER] ?: false }
     val externalPlayerLive: Flow<Boolean> = prefsFlow { it[Keys.EXTERNAL_PLAYER_LIVE] ?: false }
 
-    /** A download is a movie or an episode, so it follows that section's setting. */
-    fun externalPlayerFor(mediaType: tv.own.owntv.core.model.MediaType): Flow<Boolean> =
-        if (mediaType == tv.own.owntv.core.model.MediaType.SERIES) externalPlayerSeries else externalPlayerMovies
+    /** A file on the drive follows the setting of the section it came from: a recording is Live TV, an episode Series. */
+    fun externalPlayerFor(mediaType: tv.own.owntv.core.model.MediaType): Flow<Boolean> = when (mediaType) {
+        tv.own.owntv.core.model.MediaType.LIVE -> externalPlayerLive
+        tv.own.owntv.core.model.MediaType.MOVIE -> externalPlayerMovies
+        tv.own.owntv.core.model.MediaType.SERIES, tv.own.owntv.core.model.MediaType.EPISODE -> externalPlayerSeries
+    }
 
     suspend fun setExternalPlayer(section: ExternalPlayerSection, enabled: Boolean) {
         val key = when (section) {
@@ -2561,6 +2593,16 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         }
     }
 
+    /** Drops a deleted guide's refresh and logo choices. */
+    suspend fun forgetEpgSource(sourceId: Long) {
+        context.dataStore.edit { prefs ->
+            listOf(Keys.EPG_AUTO_REFRESH, Keys.EPG_USE_LOGOS).forEach { key ->
+                val kept = parseRefreshMap(prefs[key]) - sourceId.toString()
+                prefs[key] = org.json.JSONObject(kept as Map<*, *>).toString()
+            }
+        }
+    }
+
     suspend fun setEpgAutoRefresh(sourceId: Long, refresh: EpgRefresh) {
         context.dataStore.edit { prefs ->
             prefs[Keys.EPG_AUTO_REFRESH] = writeRefreshMap(readRefreshMap(prefs[Keys.EPG_AUTO_REFRESH]), sourceId, refresh.serialize())
@@ -2739,7 +2781,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
     }
 
     /** mpv checks HTTPS certificates against the device's trusted roots. Off keeps mpv's old behaviour. */
-    val verifyMpvCertificates: Flow<Boolean> = prefsFlow { it[Keys.VERIFY_MPV_CERTIFICATES] ?: false }
+    val verifyMpvCertificates: Flow<Boolean> = prefsFlow { it[Keys.VERIFY_MPV_CERTIFICATES] ?: true }
 
     suspend fun setVerifyMpvCertificates(enabled: Boolean) {
         context.dataStore.edit { it[Keys.VERIFY_MPV_CERTIFICATES] = enabled }
@@ -3523,7 +3565,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
             Keys.BG_ACCENT_LIGHT, Keys.BRAND_ACCENT_TRIANGLE,
             // Touch-host settings. They travel even though a television has no row for them: a phone
             // restored from a phone must keep them, and a television simply ignores what it never reads.
-            Keys.BACKGROUND_PLAYBACK, Keys.PIP_ENABLED, Keys.DATA_SAVER, Keys.DOWNLOADS_WIFI_ONLY, Keys.SWIPE_LEVELS,
+            Keys.BACKGROUND_PLAYBACK, Keys.PIP_ENABLED, Keys.DATA_SAVER, Keys.DOWNLOADS_WIFI_ONLY, Keys.SWIPE_LEVELS, Keys.SWIPE_SEEK_VOD,
             Keys.PHONE_NAV_LABELS, Keys.PHONE_NAV_HIDE_ON_SCROLL, Keys.SHEET_COUNTS,
             Keys.PIP_ON_BACK, Keys.PIP_SNAP, Keys.AUDIO_ON_SCREEN_OFF, Keys.AUDIO_ON_MOBILE_DATA,
             Keys.AUDIO_PER_CHANNEL,

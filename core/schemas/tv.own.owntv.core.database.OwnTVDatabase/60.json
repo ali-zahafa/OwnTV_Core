@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 60,
-    "identityHash": "f8cdb888499ce00441f4b9c3547cd4ca",
+    "identityHash": "30a70a25807c98b8fb7d887292e44b2c",
     "entities": [
       {
         "tableName": "profiles",
@@ -469,25 +469,6 @@
         },
         "indices": [
           {
-            "name": "index_categories_sourceId",
-            "unique": false,
-            "columnNames": [
-              "sourceId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_categories_sourceId` ON `${TABLE_NAME}` (`sourceId`)"
-          },
-          {
-            "name": "index_categories_sourceId_mediaType",
-            "unique": false,
-            "columnNames": [
-              "sourceId",
-              "mediaType"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_categories_sourceId_mediaType` ON `${TABLE_NAME}` (`sourceId`, `mediaType`)"
-          },
-          {
             "name": "index_categories_sourceId_mediaType_remoteId",
             "unique": true,
             "columnNames": [
@@ -515,7 +496,7 @@
       },
       {
         "tableName": "channels",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sourceId` INTEGER NOT NULL, `categoryId` INTEGER, `name` TEXT NOT NULL, `logoUrl` TEXT, `streamUrl` TEXT NOT NULL, `epgChannelId` TEXT, `number` INTEGER, `remoteId` TEXT, `sortOrder` INTEGER NOT NULL, `catchup` INTEGER NOT NULL, `catchupDays` INTEGER NOT NULL, `catchupSource` TEXT, `catchupType` TEXT, `httpHeaders` TEXT, `drmConfig` TEXT, `manifestType` TEXT, `directSource` TEXT, `contentHash` INTEGER NOT NULL DEFAULT 0, `catchupCorrectionMin` INTEGER NOT NULL DEFAULT 0, `providerName` TEXT, `isAdult` INTEGER NOT NULL DEFAULT 0, `nameKey` TEXT NOT NULL DEFAULT '', FOREIGN KEY(`sourceId`) REFERENCES `sources`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sourceId` INTEGER NOT NULL, `categoryId` INTEGER, `name` TEXT NOT NULL, `logoUrl` TEXT, `streamUrl` TEXT NOT NULL, `epgChannelId` TEXT, `number` INTEGER, `remoteId` TEXT, `sortOrder` INTEGER NOT NULL, `catchup` INTEGER NOT NULL, `catchupDays` INTEGER NOT NULL, `catchupSource` TEXT, `catchupType` TEXT, `httpHeaders` TEXT, `drmConfig` TEXT, `manifestType` TEXT, `directSource` TEXT, `contentHash` INTEGER NOT NULL DEFAULT 0, `catchupCorrectionMin` INTEGER NOT NULL DEFAULT 0, `providerName` TEXT, `nameKey` TEXT NOT NULL DEFAULT '', FOREIGN KEY(`sourceId`) REFERENCES `sources`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -634,13 +615,6 @@
             "affinity": "TEXT"
           },
           {
-            "fieldPath": "isAdult",
-            "columnName": "isAdult",
-            "affinity": "INTEGER",
-            "notNull": true,
-            "defaultValue": "0"
-          },
-          {
             "fieldPath": "nameKey",
             "columnName": "nameKey",
             "affinity": "TEXT",
@@ -754,7 +728,7 @@
       },
       {
         "tableName": "movies",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sourceId` INTEGER NOT NULL, `categoryId` INTEGER, `name` TEXT NOT NULL, `posterUrl` TEXT, `backdropUrl` TEXT, `year` INTEGER, `rating` REAL, `durationSecs` INTEGER, `plot` TEXT, `streamUrl` TEXT NOT NULL, `containerExt` TEXT, `remoteId` TEXT, `addedAt` INTEGER, `sortOrder` INTEGER NOT NULL, `httpHeaders` TEXT, `drmConfig` TEXT, `manifestType` TEXT, `contentHash` INTEGER NOT NULL DEFAULT 0, `canonicalTitle` TEXT NOT NULL DEFAULT '', `titleSignature` TEXT NOT NULL DEFAULT '', `parsedYear` INTEGER, `providerLanguage` TEXT, `qualityRank` INTEGER NOT NULL DEFAULT 0, `advertisedCapabilities` TEXT, `isAdult` INTEGER NOT NULL DEFAULT 0, `nameKey` TEXT NOT NULL DEFAULT '', FOREIGN KEY(`sourceId`) REFERENCES `sources`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sourceId` INTEGER NOT NULL, `categoryId` INTEGER, `name` TEXT NOT NULL, `posterUrl` TEXT, `backdropUrl` TEXT, `year` INTEGER, `rating` REAL, `durationSecs` INTEGER, `plot` TEXT, `streamUrl` TEXT NOT NULL, `containerExt` TEXT, `remoteId` TEXT, `addedAt` INTEGER, `sortOrder` INTEGER NOT NULL, `httpHeaders` TEXT, `drmConfig` TEXT, `manifestType` TEXT, `contentHash` INTEGER NOT NULL DEFAULT 0, `canonicalTitle` TEXT NOT NULL DEFAULT '', `titleSignature` TEXT NOT NULL DEFAULT '', `parsedYear` INTEGER, `providerLanguage` TEXT, `qualityRank` INTEGER NOT NULL DEFAULT 0, `advertisedCapabilities` TEXT, `nameKey` TEXT NOT NULL DEFAULT '', FOREIGN KEY(`sourceId`) REFERENCES `sources`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -893,13 +867,6 @@
             "fieldPath": "advertisedCapabilities",
             "columnName": "advertisedCapabilities",
             "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "isAdult",
-            "columnName": "isAdult",
-            "affinity": "INTEGER",
-            "notNull": true,
-            "defaultValue": "0"
           },
           {
             "fieldPath": "nameKey",
@@ -1060,7 +1027,7 @@
       },
       {
         "tableName": "series",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sourceId` INTEGER NOT NULL, `categoryId` INTEGER, `name` TEXT NOT NULL, `posterUrl` TEXT, `backdropUrl` TEXT, `year` INTEGER, `rating` REAL, `plot` TEXT, `remoteId` TEXT, `sortOrder` INTEGER NOT NULL, `contentHash` INTEGER NOT NULL DEFAULT 0, `addedAt` INTEGER, `episodesSyncedAt` INTEGER NOT NULL DEFAULT 0, `canonicalTitle` TEXT NOT NULL DEFAULT '', `titleSignature` TEXT NOT NULL DEFAULT '', `parsedYear` INTEGER, `providerLanguage` TEXT, `qualityRank` INTEGER NOT NULL DEFAULT 0, `advertisedCapabilities` TEXT, `isAdult` INTEGER NOT NULL DEFAULT 0, `nameKey` TEXT NOT NULL DEFAULT '', FOREIGN KEY(`sourceId`) REFERENCES `sources`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sourceId` INTEGER NOT NULL, `categoryId` INTEGER, `name` TEXT NOT NULL, `posterUrl` TEXT, `backdropUrl` TEXT, `year` INTEGER, `rating` REAL, `plot` TEXT, `remoteId` TEXT, `sortOrder` INTEGER NOT NULL, `contentHash` INTEGER NOT NULL DEFAULT 0, `addedAt` INTEGER, `episodesSyncedAt` INTEGER NOT NULL DEFAULT 0, `canonicalTitle` TEXT NOT NULL DEFAULT '', `titleSignature` TEXT NOT NULL DEFAULT '', `parsedYear` INTEGER, `providerLanguage` TEXT, `qualityRank` INTEGER NOT NULL DEFAULT 0, `advertisedCapabilities` TEXT, `nameKey` TEXT NOT NULL DEFAULT '', FOREIGN KEY(`sourceId`) REFERENCES `sources`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1175,13 +1142,6 @@
             "fieldPath": "advertisedCapabilities",
             "columnName": "advertisedCapabilities",
             "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "isAdult",
-            "columnName": "isAdult",
-            "affinity": "INTEGER",
-            "notNull": true,
-            "defaultValue": "0"
           },
           {
             "fieldPath": "nameKey",
@@ -1502,15 +1462,6 @@
           ]
         },
         "indices": [
-          {
-            "name": "index_episodes_seriesId",
-            "unique": false,
-            "columnNames": [
-              "seriesId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_episodes_seriesId` ON `${TABLE_NAME}` (`seriesId`)"
-          },
           {
             "name": "index_episodes_seasonId",
             "unique": false,
@@ -1840,17 +1791,6 @@
         },
         "indices": [
           {
-            "name": "index_content_order_profileId_mediaType_contextKey",
-            "unique": false,
-            "columnNames": [
-              "profileId",
-              "mediaType",
-              "contextKey"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_content_order_profileId_mediaType_contextKey` ON `${TABLE_NAME}` (`profileId`, `mediaType`, `contextKey`)"
-          },
-          {
             "name": "index_content_order_profileId_mediaType_contextKey_itemId",
             "unique": true,
             "columnNames": [
@@ -1925,26 +1865,6 @@
           ]
         },
         "indices": [
-          {
-            "name": "index_custom_category_members_profileId",
-            "unique": false,
-            "columnNames": [
-              "profileId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_custom_category_members_profileId` ON `${TABLE_NAME}` (`profileId`)"
-          },
-          {
-            "name": "index_custom_category_members_profileId_mediaType_contextKey",
-            "unique": false,
-            "columnNames": [
-              "profileId",
-              "mediaType",
-              "contextKey"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_custom_category_members_profileId_mediaType_contextKey` ON `${TABLE_NAME}` (`profileId`, `mediaType`, `contextKey`)"
-          },
           {
             "name": "index_custom_category_members_profileId_mediaType_contextKey_itemId",
             "unique": true,
@@ -2159,15 +2079,6 @@
         },
         "indices": [
           {
-            "name": "index_series_sort_order_profileId",
-            "unique": false,
-            "columnNames": [
-              "profileId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_series_sort_order_profileId` ON `${TABLE_NAME}` (`profileId`)"
-          },
-          {
             "name": "index_series_sort_order_profileId_seriesId",
             "unique": true,
             "columnNames": [
@@ -2234,15 +2145,6 @@
           ]
         },
         "indices": [
-          {
-            "name": "index_user_data_tombstones_profileId",
-            "unique": false,
-            "columnNames": [
-              "profileId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_user_data_tombstones_profileId` ON `${TABLE_NAME}` (`profileId`)"
-          },
           {
             "name": "index_user_data_tombstones_profileId_kind_identity",
             "unique": true,
@@ -2376,15 +2278,6 @@
           ]
         },
         "indices": [
-          {
-            "name": "index_downloads_profileId",
-            "unique": false,
-            "columnNames": [
-              "profileId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_downloads_profileId` ON `${TABLE_NAME}` (`profileId`)"
-          },
           {
             "name": "index_downloads_status",
             "unique": false,
@@ -2594,15 +2487,6 @@
         },
         "indices": [
           {
-            "name": "index_recordings_profileId",
-            "unique": false,
-            "columnNames": [
-              "profileId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_recordings_profileId` ON `${TABLE_NAME}` (`profileId`)"
-          },
-          {
             "name": "index_recordings_status",
             "unique": false,
             "columnNames": [
@@ -2739,15 +2623,6 @@
         },
         "indices": [
           {
-            "name": "index_catalog_backfill_sourceId",
-            "unique": false,
-            "columnNames": [
-              "sourceId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_catalog_backfill_sourceId` ON `${TABLE_NAME}` (`sourceId`)"
-          },
-          {
             "name": "index_catalog_backfill_sourceId_mediaType_done",
             "unique": false,
             "columnNames": [
@@ -2845,15 +2720,6 @@
         },
         "indices": [
           {
-            "name": "index_recording_rules_profileId",
-            "unique": false,
-            "columnNames": [
-              "profileId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_recording_rules_profileId` ON `${TABLE_NAME}` (`profileId`)"
-          },
-          {
             "name": "index_recording_rules_profileId_channelId_titleKey",
             "unique": true,
             "columnNames": [
@@ -2950,15 +2816,6 @@
           ]
         },
         "indices": [
-          {
-            "name": "index_programme_reminders_profileId",
-            "unique": false,
-            "columnNames": [
-              "profileId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_programme_reminders_profileId` ON `${TABLE_NAME}` (`profileId`)"
-          },
           {
             "name": "index_programme_reminders_startMs",
             "unique": false,
@@ -3071,15 +2928,6 @@
           ]
         },
         "indices": [
-          {
-            "name": "index_tv_provider_programs_profileId",
-            "unique": false,
-            "columnNames": [
-              "profileId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_tv_provider_programs_profileId` ON `${TABLE_NAME}` (`profileId`)"
-          },
           {
             "name": "index_tv_provider_programs_profileId_surface_mediaType_groupId",
             "unique": true,
@@ -3902,15 +3750,6 @@
         },
         "indices": [
           {
-            "name": "index_subtitle_selection_profileId",
-            "unique": false,
-            "columnNames": [
-              "profileId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_subtitle_selection_profileId` ON `${TABLE_NAME}` (`profileId`)"
-          },
-          {
             "name": "index_subtitle_selection_cacheId",
             "unique": false,
             "columnNames": [
@@ -3988,17 +3827,6 @@
             "subtitleKey"
           ]
         },
-        "indices": [
-          {
-            "name": "index_subtitle_timing_profileId",
-            "unique": false,
-            "columnNames": [
-              "profileId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_subtitle_timing_profileId` ON `${TABLE_NAME}` (`profileId`)"
-          }
-        ],
         "foreignKeys": [
           {
             "table": "profiles",
@@ -4063,15 +3891,6 @@
           ]
         },
         "indices": [
-          {
-            "name": "index_subtitle_link_profileId",
-            "unique": false,
-            "columnNames": [
-              "profileId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_subtitle_link_profileId` ON `${TABLE_NAME}` (`profileId`)"
-          },
           {
             "name": "index_subtitle_link_cacheId",
             "unique": false,
@@ -4252,7 +4071,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f8cdb888499ce00441f4b9c3547cd4ca')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '30a70a25807c98b8fb7d887292e44b2c')"
     ]
   }
 }

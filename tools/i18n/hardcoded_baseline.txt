@@ -46,6 +46,30 @@
 1	core/src/main/java/tv/own/owntv/core/customize/RenameRules.kt	^$wrapped(?![\\p{L}\\p{N}])
 1	core/src/main/java/tv/own/owntv/core/customize/RenameRules.kt	^(?:\\|?[A-Za-z]{2,4}\\s*\\||\\[[A-Za-z]{2,4}]|\\([A-Za-z]{2,4}\\))
 1	core/src/main/java/tv/own/owntv/core/customize/RenameRules.kt	{2,}
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	ALTER TABLE `$table` ADD COLUMN `isAdult` INTEGER NOT NULL DEFAULT 0
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	DROP INDEX IF EXISTS `$it`
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	PRAGMA table_info(`$table`)
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	channels
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_catalog_backfill_sourceId
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_categories_sourceId
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_categories_sourceId_mediaType
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_content_order_profileId_mediaType_contextKey
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_custom_category_members_profileId
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_custom_category_members_profileId_mediaType_contextKey
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_downloads_profileId
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_episodes_seriesId
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_programme_reminders_profileId
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_recording_rules_profileId
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_recordings_profileId
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_series_sort_order_profileId
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_subtitle_link_profileId
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_subtitle_selection_profileId
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_subtitle_timing_profileId
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_tv_provider_programs_profileId
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	index_user_data_tombstones_profileId
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	isAdult
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	movies
+1	core/src/main/java/tv/own/owntv/core/database/Migration60To61.kt	series
 1	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `playback_prefs` ADD COLUMN `audioDelayMs` INTEGER
 1	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `sources` ADD COLUMN `hlsSupported` INTEGER NOT NULL DEFAULT 0
 1	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `sources` ADD COLUMN `liveEnginePreference` TEXT
@@ -110,10 +134,9 @@
 1	core/src/main/java/tv/own/owntv/core/database/dao/SourceDao.kt	UPDATE sources SET liveLatencyMode = :mode, liveLatencyCustomSecs = :customSecs WHERE id = :id
 1	core/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	.m3u8
 1	core/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	.ts
-2	core/src/main/java/tv/own/owntv/core/database/entity/UserDataEntities.kt	contextKey
+3	core/src/main/java/tv/own/owntv/core/database/entity/ContentEntities.kt	0
 1	core/src/main/java/tv/own/owntv/core/database/entity/UserDataEntities.kt	custom_category_members
 1	core/src/main/java/tv/own/owntv/core/database/entity/UserDataEntities.kt	itemId
-2	core/src/main/java/tv/own/owntv/core/database/entity/UserDataEntities.kt	mediaType
 1	core/src/main/java/tv/own/owntv/core/metadata/MetadataBudget.kt	day_count
 1	core/src/main/java/tv/own/owntv/core/metadata/MetadataBudget.kt	day_start
 1	core/src/main/java/tv/own/owntv/core/metadata/MetadataBudget.kt	hour_count
@@ -135,7 +158,6 @@
 1	core/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	,
 1	core/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	TMDB $label failed: ${it.message}
 1	core/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	Trending type=$type page=$page
-1	core/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	metadata allowance spent, skipping $label
 1	core/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	movie details id=$tmdbId
 1	core/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	profile_path
 1	core/src/main/java/tv/own/owntv/core/metadata/TmdbProvider.kt	search type=$type
@@ -158,6 +180,7 @@
 1	core/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	https://dns.google/dns-query
 1	core/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	https://dns.quad9.net/dns-query
 1	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36
+1	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	1
 1	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	allowed_output_formats
 1	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	fetchAccountDetails failed for source ${s.id}
 2	core/src/main/java/tv/own/owntv/core/parser/XtreamClient.kt	m3u8
@@ -207,8 +230,12 @@
 1	core/src/main/java/tv/own/owntv/core/subtitles/OpenSubtitlesClient.kt	$method ${pathAndQuery.substringBefore('?')} via $base -> ${e.javaClass.simpleName}: ${e.message}
 1	core/src/main/java/tv/own/owntv/core/subtitles/OpenSubtitlesClient.kt	$method ${pathAndQuery.substringBefore('?')} via $base -> HTTP ${resp.code}
 1	core/src/main/java/tv/own/owntv/core/sync/work/TrendingRefreshWorker.kt	Playlist
+1	core/src/main/java/tv/own/owntv/core/update/UpdateIntegrity.kt	\0
+1	core/src/main/java/tv/own/owntv/core/update/UpdateIntegrity.kt	%02x
+1	core/src/main/java/tv/own/owntv/core/update/UpdateIntegrity.kt	\\s+
 1	core/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})
 1	core/src/main/java/tv/own/owntv/core/util/CrashRecorder.kt	--- live diagnostics leading up to the crash ---
+1	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	ExoPlayer
 1	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	body="$failureText"
 1	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder rebuild failed: ${it.message}
 1	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	default User-Agent refused — retrying once as ${HttpClient.FALLBACK_USER_AGENT}
@@ -223,16 +250,24 @@
 3	player-core/src/main/java/tv/own/owntv/player/LiveStreamQuirks.kt	.ts
 1	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	#00000000
 1	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	#FFFFFFFF
+4	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	aid
+1	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	audio-pts
 1	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	demuxer
+2	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	false
 1	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	file-format
 2	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	force
+3	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	no
+1	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	pause
 1	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	playback failed — retrying once as ${HttpClient.FALLBACK_USER_AGENT}
+1	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	seeking
 2	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	sub-align-x
 2	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	sub-ass-override
 2	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	sub-back-color
 2	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	sub-color
 2	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	sub-pos
+1	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	time-pos
 1	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	track-list/$i/selected
+2	player-core/src/main/java/tv/own/owntv/player/OwnTVPlayer.kt	yes
 1	player-core/src/main/java/tv/own/owntv/player/PlayerDiagnostics.kt	\0
 1	player-core/src/main/java/tv/own/owntv/player/PlayerDiagnostics.kt	429
 1	player-core/src/main/java/tv/own/owntv/player/PlayerDiagnostics.kt	458
